@@ -37,7 +37,7 @@ h1 { margin:0;color:#192d3b; font-weight:650; font-size:clamp(35px,4.6vw,52px);l
 .workspace-label { color:#96a5af; display:flex;gap:9px;align-items:center;padding:23px 0 12px; }
 .workspace-indicator { display:inline-block;width:6px;height:6px;border-radius:50%;background:#4a9f91; }
 .workspace-separator { color:#c8d2db; }
-.page-navigation { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px;background:#f3f6f8;border:1px solid #e6ebef;border-radius:7px;margin:0 0 40px; }
+.page-navigation { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:5px;background:#f3f6f8;border:1px solid #e6ebef;border-radius:7px;margin:0 0 40px; }
 .page-navigation a { display:flex;justify-content:center;align-items:center;gap:8px;min-height:43px;text-decoration:none;color:#6c7d8b;font-size:13px;font-weight:650;border:1px solid transparent;border-radius:5px;transition:background .15s,color .15s,box-shadow .15s; }
 .page-navigation a:hover { background:#eaf1f5;color:#244a63; }
 .page-navigation a[aria-current="page"] { color:#165c7d;background:#fff;border-color:#dfe8ed;box-shadow:0 1px 5px rgba(25,54,74,.065); }
@@ -131,3 +131,10 @@ a:focus-visible,button:focus-visible {outline:3px solid rgba(33,119,160,.4);outl
 @media(max-width:800px){body{padding:13px}.container{padding:0 22px 18px}.page-header{padding-top:23px}.page-navigation{margin-bottom:27px}.config-section,.form-section{padding:21px 19px}.tooltip{left:auto;right:-16px;top:25px}.site-footer{flex-wrap:wrap}.edition-label{display:none}}
 @media(max-width:530px){.container{padding:0 15px 16px}.eyebrow{font-size:9px}.workspace-label{font-size:9px;flex-wrap:wrap}.page-navigation a{font-size:11px;padding:7px 2px;min-height:39px}.page-navigation{gap:1px}.content-heading{margin-bottom:20px}.config-section,.form-section{padding:18px 14px}.section-heading{gap:10px}.config-header{align-items:flex-start;flex-direction:column}.tooltip{width:min(265px,80vw)}.site-footer span:last-child{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto !important;transition:none !important;}}
+
+/* Information page uses the same cards and spacing as configuration forms. */
+.information-sections { display:grid;gap:22px; }
+.information-sections h3 { font-size:16px;margin:0 0 12px;color:var(--text); }
+.information-sections li { margin:10px 0;line-height:1.65;font-size:14px; }
+.information-sections a { color:#165c7d;text-underline-offset:3px;overflow-wrap:anywhere; }
+@media(max-width:530px){.page-navigation{grid-template-columns:repeat(3,minmax(0,1fr));}}

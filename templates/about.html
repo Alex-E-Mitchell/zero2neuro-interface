@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Information | Zero2Neuro{% endblock %}
+{% block heading %}About the Interface{% endblock %}
+{% block description %}Understand what this application does, how the pages work together, and who built it.{% endblock %}
+{% block content %}
+<div class="information-sections">
+    <section class="config-section" aria-labelledby="purpose-heading">
+        <h3 id="purpose-heading">What is Zero2Neuro Interface?</h3>
+        <p>This application helps students, researchers, and people new to neural networks create configuration files for the
+            <a href="https://github.com/Symbiotic-Computing-Laboratory/zero2neuro">Zero2Neuro toolbox</a>.
+            Guided fields and validation messages make it easier to describe a model, its data, and its training settings without writing every configuration argument by hand.</p>
+    </section>
+    <section class="config-section" aria-labelledby="workflow-heading">
+        <h3 id="workflow-heading">How the pages fit together</h3>
+        <ol>
+            <li><a href="{{ url_for('network') }}">Network</a>: choose a Fully Connected or Convolutional Neural Network and define its layers, shapes, and activation functions.</li>
+            <li><a href="{{ url_for('data') }}">Data</a>: describe your dataset files, input and output columns, and how the data should be split.</li>
+            <li><a href="{{ url_for('experiment') }}">Experiment</a>: choose a loss function, learning rate, epochs, optional metrics, and early stopping settings.</li>
+            <li><a href="{{ url_for('review') }}">Review</a>: inspect the generated settings and download individual configuration files or a complete ZIP.</li>
+        </ol>
+        <p>Generate a configuration on each setup page before exporting the complete set. Use the exported files with a separately installed Zero2Neuro training environment.</p>
+    </section>
+    <section class="config-section" aria-labelledby="limits-heading">
+        <h3 id="limits-heading">What to expect</h3>
+        <p>This interface creates configuration files. It does not upload your datasets, run training, or display training results.
+            Built-in checks catch common input errors. When configured on the server, the upstream parser also checks the generated arguments.
+            These checks do not guarantee that your chosen network, dataset, and training settings will work together.</p>
+        <p>Generated files are stored temporarily for your session and can be lost when the server restarts. Download the files you want to keep.</p>
+    </section>
+    <section class="config-section" aria-labelledby="team-heading">
+        <h3 id="team-heading">Who we are</h3>
+        <p>We are a University of Oklahoma CS4273 Capstone student team building a more approachable way to configure Zero2Neuro.
+            Our work brings together form design, configuration generation, validation, testing, and deployment.</p>
+        <p>This interface is a separate project from the upstream Zero2Neuro framework.
+            Visit our <a href="https://github.com/Alex-E-Mitchell/zero2neuro-interface">project repository</a> to explore the source code and documentation,
+            or see the <a href="https://github.com/Alex-E-Mitchell/zero2neuro-interface/graphs/contributors">contributor history</a>.</p>
+    </section>
+</div>
+{% endblock %}
