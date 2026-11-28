@@ -197,3 +197,19 @@ def test_unsent_drafts_return_and_clear_is_scoped_to_one_page(page):
     expect(page.locator('#early_stopping')).to_be_checked()
     expect(page.locator('#early-stopping-fields')).to_be_visible()
     expect(page.locator('#metric_mae')).to_be_checked()
+
+
+def test_mae_loss_preview_and_export(page):
+    navigate(page, 'Experiment')
+    fill_experiment(page)
+    page.get_by_label('Loss Function', exact=True).select_option('mae')
+    generate(page)
+    expected = page.locator('#config-text').inner_text()
+    assert '--loss=mae' in expected
+    assert '--metrics' not in expected
+    navigate(page, 'Review')
+    with page.expect_download() as event:
+        page.get_by_role('link', name='Download experiment.txt', exact=True).click()
+    download = event.value
+    assert download.suggested_filename == 'experiment.txt'
+    assert Path(download.path()).read_text().strip() == expected.strip()

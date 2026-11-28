@@ -84,7 +84,7 @@ The interface validates required settings based on the selected data format and 
 The Experiment page supports:
 
 - Experiment name
-- Loss function
+- Loss function: MSE, MAE, binary cross-entropy, or sparse categorical cross-entropy
 - Evaluation metrics
 - Learning rate
 - Number of epochs
