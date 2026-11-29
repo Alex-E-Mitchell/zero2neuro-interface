@@ -2,7 +2,7 @@
 
 Argument names/defaults were checked against upstream src/parser.py at
 55638d7eab68e8dc1a173af15f567ba607a383d2. Choices below are a supported UI
-subset from the XOR, breast-cancer and iris examples, not all Keras options.
+subset based on upstream examples and Keras regression losses, not all options.
 """
 
 import re
@@ -12,6 +12,7 @@ from config_rules import validate_config_values
 
 LOSS_CHOICES = {
     "mse": "Mean squared error (numeric predictions)",
+    "mae": "Mean absolute error (MAE; numeric predictions)",
     "binary_crossentropy": "Binary cross-entropy (two classes)",
     "sparse_categorical_crossentropy": "Sparse categorical cross-entropy (integer class labels)",
 }
