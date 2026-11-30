@@ -1,0 +1,67 @@
+<section class="config-section" id="rnn-fields"{% if selected_network_type != 'rnn' %} hidden{% endif %}>
+    <div class="section-heading">
+        <div>
+            <h2>Recurrent Network Settings</h2>
+            <p>Add recurrent layers that return a result at each step, a final recurrent layer that returns one result per sequence, or both.</p>
+        </div>
+    </div>
+    {% for name, help in (
+        ("rnn_type", "Choose Simple RNN for a basic recurrent layer, or GRU or LSTM for layers with gates that control what information to retain."),
+        ("rnn_activation", "Transforms values inside recurrent layers. Tanh is the upstream default. ELU+1 is available for dense and convolution layers.")
+    ) %}
+    <div class="form-group">
+        <div class="label-row">
+            <label for="{{ name }}">{{ select_fields[name].label }}</label>
+            <button type="button" class="info-button" aria-label="About {{ select_fields[name].label | lower }}">i<span class="tooltip">{{ help }}</span></button>
+        </div>
+        <select id="{{ name }}" name="{{ name }}" {{ error_attributes(name, errors) }}>
+            {% if values[name] not in dict(select_fields[name].choices) %}<option value="" selected disabled>Choose an option</option>{% endif %}
+            {% for value, label in select_fields[name].choices %}
+            <option value="{{ value }}"{% if values[name] == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        {{ field_error(name, errors) }}
+    </div>
+    {% endfor %}
+
+    <div class="form-group">
+        <div class="label-row">
+            <label for="rnn_filters">Units per Sequence Layer</label>
+            <button type="button" class="info-button" aria-label="About units per sequence layer">i<span class="tooltip">Enter one positive unit count per layer, such as 32, 16. These layers produce a value at each step. Leave blank if you only want a final recurrent layer.</span></button>
+        </div>
+        <input type="text" id="rnn_filters" name="rnn_filters" placeholder="e.g. 32, 16" value="{{ values.rnn_filters }}" {{ error_attributes("rnn_filters", errors) }}>
+        {{ field_error("rnn_filters", errors) }}
+    </div>
+
+    {% for name, label, minimum, step, help in (
+        ("rnn_filters_last", "Final Recurrent Units (optional)", 0, "1", "A positive count adds a final recurrent layer that returns one result per sequence. Blank or 0 keeps the time axis."),
+        ("rnn_pool_average_last", "Final Average-Pooling Size (optional)", 1, "1", "Groups and averages time steps after the sequence modules. This happens before the final recurrent layer or, if there is none, before the dense layers. Blank skips pooling."),
+        ("rnn_dropout", "Recurrent Dropout Rate (optional)", 0, "any", "Drops part of the recurrent state during training. Enter a rate from 0 inclusive to 1 exclusive. Blank or 0 skips recurrent dropout."),
+        ("rnn_L1_regularization", "Recurrent L1 Strength (optional)", 0, "any", "Penalizes the absolute size of recurrent weights. Enter a non-negative value. Use one recurrent penalty at a time."),
+        ("rnn_L2_regularization", "Recurrent L2 Strength (optional)", 0, "any", "Penalizes the squared size of recurrent weights. Enter a non-negative value. Use one recurrent penalty at a time.")
+    ) %}
+    <div class="form-group">
+        <div class="label-row">
+            <label for="{{ name }}">{{ label }}</label>
+            <button type="button" class="info-button" aria-label="About {{ label | lower }}">i<span class="tooltip">{{ help }}</span></button>
+        </div>
+        <input type="number" id="{{ name }}" name="{{ name }}" min="{{ minimum }}" step="{{ step }}"
+               {% if name == "rnn_dropout" %}max="0.9999999999999999"{% endif %} value="{{ values[name] }}" {{ error_attributes(name, errors) }}>
+        {{ field_error(name, errors) }}
+    </div>
+    {% endfor %}
+
+    {% for name, label, help in (
+        ("rnn_unroll", "Unroll Recurrent Layers", "Build a separate computation for each time step. This can speed up short, fixed-length sequences and uses more memory."),
+        ("rnn_convolution", "Configure Convolution and Pooling Modules", "Add Conv1D or pooling by module position. In each module, average pooling happens before the recurrent layer, and convolution and max pooling happen afterward.")
+    ) %}
+    <div class="form-group checkbox-group">
+        <div class="checkbox-row">
+            <input type="checkbox" id="{{ name }}" name="{{ name }}"{% if values[name] %} checked{% endif %}
+                   {% if name == "rnn_convolution" %}aria-controls="convolution-lists convolution-padding-setting convolution-activation-setting"{% endif %}>
+            <label for="{{ name }}">{{ label }}</label>
+            <button type="button" class="info-button" aria-label="About {{ label | lower }}">i<span class="tooltip">{{ help }}</span></button>
+        </div>
+    </div>
+    {% endfor %}
+</section>

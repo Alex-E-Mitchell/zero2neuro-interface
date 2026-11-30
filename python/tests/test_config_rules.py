@@ -10,7 +10,7 @@ from config_generator import generate_network_config
 
 class TestConfigRules(unittest.TestCase):
     def test_registry_structure(self):
-        self.assertEqual(set(NETWORK_ARCHITECTURES), {"fully_connected", "cnn"})
+        self.assertEqual(set(NETWORK_ARCHITECTURES), {"fully_connected", "cnn", "rnn"})
         for rules in NETWORK_ARCHITECTURES.values():
             self.assertEqual(set(rules), {"required", "optional"})
             self.assertIsInstance(rules["required"], set)

@@ -36,7 +36,7 @@
     {{ size_input("embedding_dimensions", "Embedding dimensions", 1, "Number of learned features per token.") }}
 </fieldset>
 <fieldset class="preprocessing-fields" id="tokenizer-fields" aria-label="Tokenizer settings"{% if not values.tokenizer %} hidden disabled{% endif %}>
-    {{ size_input("tokenizer_output_sequence_length", "Output sequence length", 1, "Number of tokens per example after padding or truncation. A tokenized CNN applies its kernels along this sequence.") }}
+    {{ size_input("tokenizer_output_sequence_length", "Output sequence length", 1, "Number of tokens per example after padding or truncation. CNN and recurrent modules operate along this sequence.") }}
     {% for name, label in (("tokenizer_standardize", "Text standardization"), ("tokenizer_split", "Split text by"), ("tokenizer_encoding", "Character encoding")) %}
     <div class="form-group">
         <label for="{{ name }}">{{ label }}</label>

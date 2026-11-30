@@ -2,8 +2,10 @@
 {% from "form_feedback.html" import error_attributes, field_error, error_summary %}
 {% block title %}Network Configuration | Zero2Neuro{% endblock %}
 {% block heading %}Network Configuration{% endblock %}
-{% block description %}Configure a Fully Connected network or CNN using beginner-friendly settings. Select or hover over the info icons for an explanation of each field.{% endblock %}
+{% block description %}Configure a Fully Connected network, CNN, or Recurrent Neural Network (RNN). Select or hover over the info icons for help with each field.{% endblock %}
 {% block content %}
+        {% set is_rnn = selected_network_type == 'rnn' %}
+        {% set show_convolution = selected_network_type == 'cnn' or (is_rnn and values.rnn_convolution) %}
         {{ error_summary(errors, error) }}
         <form method="POST" novalidate data-draft-key="network">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -56,6 +58,7 @@
                                 <span id="fc-input-help"{% if selected_network_type != 'fully_connected' or values.tokenizer %} hidden{% endif %}>For Fully Connected networks, enter exactly one positive integer, such as 34. For embedded integer inputs, this is the sequence length.</span>
                                 <span id="token-input-help"{% if not values.tokenizer %} hidden{% endif %}>For tokenized text, enter 1 for one string per example.</span>
                                 <span id="cnn-input-help"{% if selected_network_type != 'cnn' or values.tokenizer %} hidden{% endif %}>For numeric CNNs, include spatial dimensions followed by channels: 100, 2 for a sequence with two features, or 128, 128, 3 for an RGB image. Do not include the batch size.</span>
+                                <span id="rnn-input-help"{% if not is_rnn or values.tokenizer %} hidden{% endif %}>For numeric RNNs, enter time steps and features per step, such as 20, 3. For embedded integer inputs, enter only the sequence length.</span>
                             </span>
                         </button>
                     </div>
@@ -79,7 +82,7 @@
                     </div>
                 </div>
 
-                <div class="form-group checkbox-group">
+                <div class="form-group checkbox-group" id="input-normalization-setting"{% if is_rnn %} hidden{% endif %}>
                     <div class="checkbox-row">
                         <input type="checkbox" id="batch_normalization_input" name="batch_normalization_input"{% if values.batch_normalization_input %} checked{% endif %}>
 
@@ -94,7 +97,7 @@
                     </div>
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" id="input-dropout-setting"{% if is_rnn %} hidden{% endif %}>
                     <div class="label-row">
                         <label for="dropout_input">Input Dropout Rate (optional)</label>
                         <button type="button" class="info-button" aria-label="About input dropout">
@@ -110,19 +113,31 @@
                            placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout_input', '') }}">
                 </div>
                 {% include "network_preprocessing.html" %}
+                <div class="form-group checkbox-group" id="reverse-time-setting"{% if not is_rnn %} hidden{% endif %}>
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="rnn_reverse_time" name="rnn_reverse_time"{% if values.rnn_reverse_time %} checked{% endif %}>
+                        <label for="rnn_reverse_time">Reverse Time Steps</label>
+                        <button type="button" class="info-button" aria-label="About reversing time steps">i<span class="tooltip">Reverse the order of the time steps after any tokenization and embedding, before the model processes the sequence.</span></button>
+                    </div>
+                    <p>The pinned RNN builder ignores Input Dropout and Input Batch Normalization.</p>
+                </div>
             </section>
 
-            {# Hidden CNN values are retained on FC POSTs and ignored by its generator. #}
-            <section class="config-section" id="cnn-fields"{% if selected_network_type != 'cnn' %} hidden{% endif %}>
+            {% include "network_recurrent.html" %}
+            {# Keep the shared controls in the form so switching architectures preserves the draft. #}
+            <section class="config-section" id="cnn-fields"{% if selected_network_type not in ('cnn', 'rnn') %} hidden{% endif %}>
                 <div class="section-heading">
                     <div>
-                        <h2>CNN Convolution Layers</h2>
+                        <h2 id="cnn-settings-title"{% if is_rnn %} hidden{% endif %}>CNN Convolution Layers</h2>
+                        <h2 id="rnn-modules-title"{% if not is_rnn %} hidden{% endif %}>Recurrent Module Settings</h2>
                     </div>
                 </div>
-                <p>Each position in the lists describes the same layer. For two layers, try filters 8, 16;
+                <p id="cnn-lists-help"{% if is_rnn %} hidden{% endif %}>Each position in the lists describes the same layer. For two layers, try filters 8, 16;
                     kernel sizes 3, 3; and max-pooling sizes 0, 2. These lists must describe the same number of layers.
                     Optional lists also match the filter count when supplied.</p>
 
+                <div class="form-group" id="convolution-lists"{% if not show_convolution %} hidden{% endif %}>
+                <p id="rnn-lists-help"{% if not is_rnn %} hidden{% endif %}>Lists start at the first module. Match kernels and any supplied strides to the convolution filter count. Pooling lists may be shorter or longer than the recurrent and convolution lists.</p>
                 <div class="form-group">
                     <div class="label-row">
                         <label for="conv_number_filters">Filters per Layer</label>
@@ -154,7 +169,7 @@
                         <label for="conv_pool_size">Max-Pooling Sizes per Layer</label>
                         <button type="button" class="info-button" aria-label="About convolution max pooling">
                             i
-                            <span class="tooltip">Pooling reduces spatial size by keeping the largest nearby values after convolution. Enter one integer per layer, such as 0, 2. A value of 0 skips pooling in that layer. Enter a single 0 to skip max pooling in every layer.</span>
+                            <span class="tooltip">Keep the largest nearby values after recurrent and convolution operations. Enter sizes in layer order, such as 0, 2. A value of 0 skips pooling in that layer. Enter a single 0 to skip max pooling throughout.</span>
                         </button>
                     </div>
                     <input type="text" id="conv_pool_size" name="conv_pool_size" placeholder="e.g. 0, 2"
@@ -167,7 +182,7 @@
                         <label for="conv_pool_average_size">Average-Pooling Sizes per Layer (optional)</label>
                         <button type="button" class="info-button" aria-label="About average pooling">
                             i
-                            <span class="tooltip">Average nearby values before each convolution. Enter one non-negative integer per layer. A 0 or 1 skips pooling in that layer. Leave blank to skip average pooling throughout.</span>
+                            <span class="tooltip">Average nearby values before recurrent and convolution operations. Enter non-negative sizes in layer order. A 0 or 1 skips pooling in that layer. Leave blank to skip average pooling throughout.</span>
                         </button>
                     </div>
                     <input type="text" id="conv_pool_average_size" name="conv_pool_average_size" placeholder="e.g. 2, 0"
@@ -187,8 +202,9 @@
                            value="{{ values.conv_strides }}" {{ error_attributes("conv_strides", errors) }}>
                     {{ field_error("conv_strides", errors) }}
                 </div>
+                </div>
 
-                <div class="form-group">
+                <div class="form-group" id="convolution-padding-setting"{% if not (show_convolution or (is_rnn and values.rnn_pool_average_last.strip())) %} hidden{% endif %}>
                     <div class="label-row">
                         <label for="conv_padding">Convolution Padding</label>
                         <button type="button" class="info-button" aria-label="About convolution padding">
@@ -205,7 +221,7 @@
                     {{ field_error("conv_padding", errors) }}
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" id="convolution-activation-setting"{% if not show_convolution %} hidden{% endif %}>
                     <div class="label-row">
                         <label for="conv_activation">Convolution Activation</label>
                         <button type="button" class="info-button" aria-label="About convolution activation">
@@ -227,7 +243,7 @@
                         <label for="spatial_dropout">Spatial Dropout Rate (optional)</label>
                         <button type="button" class="info-button" aria-label="About spatial dropout">
                             i
-                            <span class="tooltip">Randomly drops entire feature channels after each convolution during training. Enter a rate from 0 up to, but less than, 1. Blank or 0 skips spatial dropout.</span>
+                            <span class="tooltip">Randomly drops feature channels during training. In RNNs, the same rate also applies to the inputs of each recurrent layer. Enter a rate from 0 inclusive to 1 exclusive. Blank or 0 skips dropout.</span>
                         </button>
                     </div>
                     <input type="number" id="spatial_dropout" name="spatial_dropout" min="0" max="0.9999999999999999"
@@ -238,22 +254,23 @@
 
                 <div class="form-group checkbox-group">
                     <div class="checkbox-row">
-                        <input type="checkbox" id="conv_batch_normalization" name="conv_batch_normalization"{% if values.conv_batch_normalization %} checked{% endif %}>
+                        <input type="checkbox" id="conv_batch_normalization" name="conv_batch_normalization"{% if values.conv_batch_normalization %} checked{% endif %} {{ error_attributes("conv_batch_normalization", errors) }}>
                         <label for="conv_batch_normalization">Convolution Batch Normalization</label>
                         <button type="button" class="info-button" aria-label="About convolution batch normalization">
                             i
-                            <span class="tooltip">Normalize feature channels in each convolution layer, after any spatial dropout and before max pooling.</span>
+                            <span class="tooltip">Normalize feature channels after spatial dropout and before max pooling. In an RNN, normalization applies to each sequence module, including modules that contain only a recurrent layer or pooling.</span>
                         </button>
                     </div>
+                    {{ field_error("conv_batch_normalization", errors) }}
                 </div>
             </section>
 
-            <fieldset class="config-section" id="fully-connected-fields"{% if selected_network_type not in ('fully_connected', 'cnn') %} hidden disabled{% endif %}>
+            <fieldset class="config-section" id="fully-connected-fields"{% if selected_network_type not in ('fully_connected', 'cnn', 'rnn') %} hidden disabled{% endif %}>
                 <div class="section-heading">
                     <span class="section-number">02</span>
                     <div>
                         <h2>Fully Connected Settings</h2>
-                        <p>Choose dense layers and their settings. In a CNN, these follow global max pooling.</p>
+                        <p>Choose dense layers and their settings. Dense layers follow global max pooling in a CNN and the recurrent stack in an RNN.</p>
                     </div>
                 </div>
 
@@ -364,6 +381,7 @@
                             i
                             <span class="tooltip">
                                 Dimensions of the final output. Enter positive integers separated by commas, such as 1 or 10, 20.
+                                <span id="rnn-output-help"{% if not is_rnn %} hidden{% endif %}>For a sequence output, enter only the feature count per time step. The model keeps the time axis. Add a final recurrent layer to produce one output per sequence.</span>
                             </span>
                         </button>
                     </div>

@@ -330,6 +330,73 @@ def test_unsent_drafts_return_and_clear_is_scoped_to_one_page(page):
     expect(page.locator('#metric_mae')).to_be_checked()
 
 
+def test_rnn_draft_model_settings_and_review_downloads(page):
+    fill_network(page)
+    page.locator("#network_type").select_option("rnn")
+    page.locator("#input_shape").fill("12, 2")
+    expect(page.locator("#rnn-fields")).to_be_visible()
+    expect(page.locator("#input-dropout-setting")).to_be_hidden()
+    expect(page.locator("#convolution-lists")).to_be_hidden()
+    generate(page)
+    expect(page.locator("#rnn_type-error")).to_be_visible()
+    expect(page.locator("#rnn_filters-error")).to_be_visible()
+
+    page.locator("#rnn_type").select_option("lstm")
+    page.locator("#rnn_filters").fill("8, 4")
+    page.locator("#rnn_reverse_time").check()
+    page.locator("#rnn_pool_average_last").fill("2")
+    expect(page.locator("#convolution-padding-setting")).to_be_visible()
+    page.locator("#rnn_convolution").check()
+    page.locator("#conv_number_filters").fill("5")
+    page.locator("#conv_kernel_size").fill("3")
+    page.locator("#conv_pool_size").fill("0")
+    page.locator("#rnn_convolution").uncheck()
+    expect(page.locator("#conv_number_filters")).to_be_hidden()
+    page.locator("#network_type").select_option("cnn")
+    expect(page.locator("#rnn-fields")).to_be_hidden()
+    expect(page.locator("#conv_number_filters")).to_have_value("5")
+    page.locator("#network_type").select_option("fully_connected")
+    expect(page.locator("#cnn-fields")).to_be_hidden()
+    page.locator("#network_type").select_option("rnn")
+    page.locator("#rnn_convolution").check()
+    page.reload()
+    expect(page.locator("#rnn_reverse_time")).to_be_checked()
+    expect(page.locator("#rnn_type")).to_have_value("lstm")
+    expect(page.locator("#rnn_filters")).to_have_value("8, 4")
+    expect(page.locator("#conv_kernel_size")).to_have_value("3")
+
+    page.locator("#output_shape").fill("2, 2")
+    generate(page)
+    expect(page.locator("#output_shape-error")).to_contain_text("keeps 5 time steps")
+    page.locator("#rnn_filters_last").fill("3")
+    generate(page)
+    preview = page.locator("#config-text")
+    expect(preview).to_be_visible()
+    text = preview.text_content()
+    for line in ("--network_type=rnn", "--rnn_type=lstm", "--rnn_filters_last=3",
+                 "--rnn_pool_average_last=2", "--rnn_reverse_time", "--conv_strides"):
+        assert line in text.splitlines()
+
+    navigate(page, "Review")
+    with page.expect_download() as event:
+        page.locator('a[href^="/review/download/network/"]').click()
+    assert Path(event.value.path()).read_text(encoding="utf-8") == text
+    with page.expect_download() as event:
+        page.get_by_role("link", name="Download ZIP", exact=True).click()
+    with ZipFile(event.value.path()) as archive:
+        assert archive.read("network_1.txt").decode() == text
+
+    navigate(page, "Network")
+    expect(page.locator("#rnn_filters_last")).to_have_value("3")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Clear Inputs", exact=True).click()
+    expect(page.locator("#network_type")).to_have_value("fully_connected")
+    page.locator("#network_type").select_option("rnn")
+    expect(page.locator("#rnn_filters_last")).to_have_value("")
+    expect(page.locator("#rnn_reverse_time")).not_to_be_checked()
+    expect(page.locator("#convolution-lists")).to_be_hidden()
+
+
 def test_mae_loss_preview_and_export(page):
     navigate(page, 'Experiment')
     fill_experiment(page)

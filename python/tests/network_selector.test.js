@@ -15,6 +15,10 @@ function page(initialType, includeResult = true) {
         "tokenizer", "embedding", "standalone-embedding", "embedding-fields", "tokenizer-fields",
         "cnn-embedding-help", "token-input-help", "tokenizer_max_tokens",
         "conv_number_filters", "conv_kernel_size", "conv_pool_size", "conv_padding", "conv_activation",
+        "rnn-fields", "rnn-input-help", "rnn-output-help", "rnn_convolution", "rnn_pool_average_last",
+        "reverse-time-setting", "input-normalization-setting", "input-dropout-setting",
+        "cnn-settings-title", "cnn-lists-help", "rnn-modules-title", "rnn-lists-help",
+        "convolution-lists", "convolution-activation-setting", "convolution-padding-setting",
     ].map(id => [id, { hidden: false, disabled: false, required: false }]));
     elements.network_type.value = initialType;
     elements.input_shape.value = "34";
@@ -33,7 +37,12 @@ function page(initialType, includeResult = true) {
         elements["form-errors"] = { hidden: false };    
     }
     const changes = {};
-    for (const id of ["network_type", "embedding", "tokenizer"]) {
+    elements.rnn_pool_average_last.value = "";
+    elements.rnn_pool_average_last.addEventListener = (event, callback) => {
+        assert.equal(event, "input");
+        changes.pool = callback;
+    };
+    for (const id of ["network_type", "embedding", "tokenizer", "rnn_convolution"]) {
         elements[id].checked = false;
         elements[id].addEventListener = (event, callback) => {
             assert.equal(event, "change");
@@ -41,7 +50,10 @@ function page(initialType, includeResult = true) {
         };
     }
     vm.runInNewContext(script, { document: { getElementById: id => elements[id] ?? null } });
-    return { elements, hiddenUnits, normalization, toggle(id, checked) {
+    return { elements, hiddenUnits, normalization, pool(value) {
+        elements.rnn_pool_average_last.value = value;
+        changes.pool();
+    }, toggle(id, checked) {
         elements[id].checked = checked;
         changes[id]();
     }, select(type) {
@@ -49,6 +61,27 @@ function page(initialType, includeResult = true) {
         changes.network_type();
     } };
 }
+
+test("RNN switches module visibility and shares padding with final pooling", () => {
+    const { elements, pool, select, toggle } = page("rnn");
+    assert.equal(elements["rnn-fields"].hidden, false);
+    assert.equal(elements["input-dropout-setting"].hidden, true);
+    assert.equal(elements["convolution-lists"].hidden, true);
+    assert.equal(elements["convolution-padding-setting"].hidden, true);
+    pool("2");
+    assert.equal(elements["convolution-padding-setting"].hidden, false);
+    toggle("rnn_convolution", true);
+    assert.equal(elements["convolution-lists"].hidden, false);
+    toggle("embedding", true);
+    assert.equal(elements.input_shape.placeholder, "e.g. 20 (sequence length)");
+    select("cnn");
+    assert.equal(elements["rnn-fields"].hidden, true);
+    assert.equal(elements["input-dropout-setting"].hidden, false);
+    assert.equal(elements.embedding.disabled, true);
+    select("rnn");
+    assert.equal(elements["convolution-lists"].hidden, false);
+    assert.equal(elements["embedding-fields"].hidden, false);
+});
 
 test("preprocessing controls follow tokenizer, standalone embedding and network type", () => {
     const { elements, toggle, select } = page("fully_connected");

@@ -1,7 +1,7 @@
 from config_rules import (
     ACTIVATION_RULES, CNN_LIST_MINIMUMS, DROPOUT_RULES, REGULARIZATION_RULES,
-    expand_max_pooling,
-    validate_config_values, validate_required_arguments, validate_cnn_arguments,
+    RNN_FLAGS, RNN_FLOATS, RNN_INTEGERS, expand_max_pooling, uses_convolution_option,
+    validate_config_values, validate_required_arguments, validate_cnn_arguments, validate_rnn_arguments,
 )
 from input_preprocessing import active_preprocessing, validate_preprocessing
 
@@ -61,6 +61,16 @@ def generate_network_config(
     tokenizer_output_sequence_length=None,
     tokenizer_vocabulary=None,
     tokenizer_encoding=None,
+    rnn_type=None,
+    rnn_filters=None,
+    rnn_filters_last=None,
+    rnn_activation="tanh",
+    rnn_dropout=None,
+    rnn_L1_regularization=None,
+    rnn_L2_regularization=None,
+    rnn_unroll=False,
+    rnn_pool_average_last=None,
+    rnn_reverse_time=False,
 ):
     """Generate a small Zero2Neuro-style network configuration string."""
 
@@ -82,6 +92,13 @@ def generate_network_config(
         "conv_batch_normalization": conv_batch_normalization,
         "spatial_dropout": spatial_dropout,
     }
+    rnn_arguments = {
+        "rnn_type": rnn_type, "rnn_filters": rnn_filters, "rnn_filters_last": rnn_filters_last,
+        "rnn_activation": rnn_activation, "rnn_dropout": rnn_dropout,
+        "rnn_L1_regularization": rnn_L1_regularization, "rnn_L2_regularization": rnn_L2_regularization,
+        "rnn_unroll": rnn_unroll, "rnn_pool_average_last": rnn_pool_average_last,
+        "rnn_reverse_time": rnn_reverse_time,
+    }
     validate_required_arguments(network_type, {
         "network_type": network_type,
         "input_shape": input_shape,
@@ -90,10 +107,13 @@ def generate_network_config(
         "output_shape": output_shape,
         "output_activation": output_activation,
         **cnn_arguments,
+        **rnn_arguments,
     })
 
     if not validate_shape(input_shape):
         raise ValueError("Input shape must be a non-empty list of positive integers.")
+    if not validate_shape(output_shape):
+        raise ValueError("Output shape must be a non-empty list of positive integers.")
 
     if network_type == "fully_connected" and len(input_shape) != 1:
         raise ValueError(
@@ -103,6 +123,10 @@ def generate_network_config(
 
     if network_type == "cnn":
         input_errors = validate_cnn_arguments(input_shape, {**cnn_arguments, **preprocessing})
+    elif network_type == "rnn":
+        input_errors = validate_rnn_arguments(
+            input_shape, output_shape, {**rnn_arguments, **cnn_arguments, **preprocessing},
+        )
     else:
         input_errors = validate_preprocessing(network_type, input_shape, preprocessing)
     if input_errors:
@@ -111,9 +135,9 @@ def generate_network_config(
     if not validate_hidden_units(hidden_units):
         raise ValueError("Hidden layer sizes must be positive integers.")
 
-    if not validate_shape(output_shape):
-        raise ValueError("Output shape must be a non-empty list of positive integers.")
-
+    if network_type == "rnn":
+        dropout_input = None
+        batch_normalization_input = False
     dropout_rates = {"dropout": dropout, "dropout_input": dropout_input}
     regularization = {"L1_regularization": L1_regularization, "L2_regularization": L2_regularization}
     errors = validate_config_values(dropout_rates, DROPOUT_RULES)
@@ -140,13 +164,31 @@ def generate_network_config(
             lines.extend(value)
         elif value is not None:
             lines.append(f"--{name}={value}")
-    if network_type == "cnn":
-        cnn_arguments["conv_pool_size"] = expand_max_pooling(conv_pool_size, len(conv_number_filters))
+    if network_type == "rnn":
+        lines.append(f"--rnn_type={rnn_type}")
+        if rnn_filters:
+            lines.extend(("--rnn_filters", *(str(value) for value in rnn_filters)))
+        lines.append(f"--rnn_activation={rnn_activation}")
+        for name in RNN_INTEGERS:
+            if rnn_arguments[name] is not None:
+                lines.append(f"--{name}={rnn_arguments[name]}")
+        for name in RNN_FLOATS:
+            if rnn_arguments[name] is not None:
+                lines.append(f"--{name}={float(rnn_arguments[name])}")
+        lines.extend(f"--{name}" for name in RNN_FLAGS if rnn_arguments[name])
+    if network_type in ("cnn", "rnn"):
+        if network_type == "cnn":
+            cnn_arguments["conv_pool_size"] = expand_max_pooling(conv_pool_size, len(conv_number_filters))
+        elif conv_number_filters and conv_strides is None:
+            # Unlike the CNN stack, the pinned RNN stack passes None to Conv1D.
+            cnn_arguments["conv_strides"] = [1] * len(conv_number_filters)
         for name in CNN_LIST_MINIMUMS:
             if cnn_arguments[name] is not None:
                 lines.append(f"--{name}")
                 lines.extend(str(value) for value in cnn_arguments[name])
-        lines.extend((f"--conv_padding={conv_padding}", f"--conv_activation={conv_activation}"))
+        for name in ("conv_padding", "conv_activation"):
+            if network_type == "cnn" or uses_convolution_option(name, {**cnn_arguments, **rnn_arguments}):
+                lines.append(f"--{name}={cnn_arguments[name]}")
         if conv_batch_normalization:
             lines.append("--conv_batch_normalization")
         if spatial_dropout is not None:

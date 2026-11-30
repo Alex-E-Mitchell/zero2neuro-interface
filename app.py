@@ -46,7 +46,7 @@ def network():
             len(request.form.getlist("network_type")) > 1
             or selected_network_type not in NETWORK_ARCHITECTURES
         ):
-            errors["network_type"] = "Unknown network type. Please choose Fully Connected or CNN."
+            errors["network_type"] = "Unknown network type. Choose Fully Connected, CNN, or Recurrent Neural Network (RNN)."
             
         optional_values = {}
 
@@ -56,6 +56,8 @@ def network():
             "L1_regularization",
             "L2_regularization",
         ):
+            if name == "dropout_input" and selected_network_type == "rnn":
+                continue
             raw = request.form.get(name, "").strip()
 
             if not raw:

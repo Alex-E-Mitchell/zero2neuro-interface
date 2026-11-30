@@ -7,7 +7,8 @@ option. Keep generation and underlying network rules in their existing modules.
 from config_generator import parse_integer_list, validate_hidden_units, validate_shape
 from config_rules import (
     ACTIVATION_CHOICES, CNN_CHOICES, CNN_LIST_MINIMUMS, CNN_OPTIONAL_LIST_DEFAULTS,
-    validate_cnn_arguments,
+    RNN_ACTIVATIONS, RNN_CHOICES, RNN_FLAGS, RNN_FLOATS, RNN_INTEGERS, RNN_TYPES,
+    validate_cnn_arguments, validate_rnn_arguments,
 )
 from input_preprocessing import (
     EMBEDDING_INTEGERS, PREPROCESSING_FIELDS, TOKENIZER_SELECTS,
@@ -26,6 +27,7 @@ SELECT_FIELDS = {
         "choices": (
             ("fully_connected", "Fully Connected"),
             ("cnn", "CNN"),
+            ("rnn", "Recurrent Neural Network (RNN)"),
         ),
     },
     "hidden_activation": {
@@ -50,6 +52,8 @@ SELECT_FIELDS = {
         "default": "elu",
         "choices": ACTIVATION_CHOICES,
     },
+    "rnn_type": {"label": "Recurrent Layer Type", "default": "", "choices": RNN_TYPES},
+    "rnn_activation": {"label": "Recurrent Activation", "default": "tanh", "choices": RNN_ACTIVATIONS},
 }
 
 INTEGER_FIELDS = {
@@ -81,6 +85,8 @@ def prepare_network_form(submitted=None):
     values.update({name: False for name in CHECKBOX_FIELDS})
     values.update({name: "" for name in CNN_LIST_MINIMUMS})
     values.update(conv_batch_normalization=False, spatial_dropout="")
+    values.update(dict.fromkeys(("rnn_filters", *RNN_INTEGERS, *RNN_FLOATS), ""))
+    values.update(dict.fromkeys(("rnn_convolution", *RNN_FLAGS), False))
     values.update({name: "" for name in PREPROCESSING_FIELDS})
     values.update(tokenizer=False, embedding=False)
     parsed, errors = {}, {}
@@ -104,12 +110,25 @@ def prepare_network_form(submitted=None):
             if optional:
                 errors[name] += " Leave blank for zero hidden layers."
 
+    architecture = submitted.get("network_type", values["network_type"])
+    is_cnn = architecture == "cnn"
+    is_rnn = architecture == "rnn"
+    values["rnn_convolution"] = "rnn_convolution" in submitted
+    convolution_active = is_cnn or (is_rnn and values["rnn_convolution"])
     for name, field in SELECT_FIELDS.items():
-        if name in CNN_CHOICES and submitted.get("network_type") != "cnn":
+        if name in CNN_CHOICES:
+            # The pinned RNN builder also applies conv_padding to its final pooling.
+            values[name] = submitted.get(name, field["default"])
+            if is_cnn and values[name] not in CNN_CHOICES[name]:
+                errors[name] = f"Choose a supported {field['label'].lower()} from the list."
+            elif convolution_active or (is_rnn and name == "conv_padding"):
+                parsed[name] = values[name]
+            continue
+        if name in RNN_CHOICES and not is_rnn:
             values[name] = submitted.get(name, field["default"])
             continue
         default = field["default"] if name == "network_type" else ""
-        if name in CNN_CHOICES:
+        if name in RNN_CHOICES:
             default = field["default"]
         values[name] = submitted.get(name, default)
         if values[name] not in dict(field["choices"]):
@@ -136,24 +155,48 @@ def prepare_network_form(submitted=None):
             preprocessing[name] = values[name] or None
     parsed.update(preprocessing)
 
-    is_cnn = values["network_type"] == "cnn"
+    for name, convert in (
+        *((name, int) for name in RNN_INTEGERS),
+        *((name, float) for name in RNN_FLOATS),
+    ):
+        values[name] = submitted.get(name, "")
+        if is_rnn and values[name].strip():
+            try:
+                parsed[name] = convert(values[name])
+            except ValueError:
+                errors[name] = "Enter a whole number." if convert is int else "Enter a valid number."
+    for name in RNN_FLAGS:
+        values[name] = name in submitted
+        if is_rnn:
+            parsed[name] = values[name]
+    values["rnn_filters"] = submitted.get("rnn_filters", "")
+    if is_rnn and values["rnn_filters"].strip():
+        try:
+            parsed["rnn_filters"] = parse_integer_list(values["rnn_filters"], "Recurrent units")
+        except ValueError as exc:
+            errors["rnn_filters"] = str(exc)
+
     for name in CNN_LIST_MINIMUMS:
         values[name] = submitted.get(name, "")
-        if is_cnn and (values[name].strip() or name not in CNN_OPTIONAL_LIST_DEFAULTS):
+        required = is_cnn and name not in CNN_OPTIONAL_LIST_DEFAULTS
+        if convolution_active and (required or values[name].strip()):
             try:
                 parsed[name] = parse_integer_list(values[name], CNN_LABELS[name])
             except ValueError as exc:
                 errors[name] = str(exc)
     values["conv_batch_normalization"] = "conv_batch_normalization" in submitted
     values["spatial_dropout"] = submitted.get("spatial_dropout", "")
-    if is_cnn:
+    if is_cnn or is_rnn:
         parsed["conv_batch_normalization"] = values["conv_batch_normalization"]
         if values["spatial_dropout"].strip():
             try:
                 parsed["spatial_dropout"] = float(values["spatial_dropout"])
             except ValueError:
                 errors["spatial_dropout"] = "Enter a number from 0 up to, but less than, 1."
+    if is_cnn:
         input_errors = validate_cnn_arguments(parsed.get("input_shape"), parsed)
+    elif is_rnn:
+        input_errors = validate_rnn_arguments(parsed.get("input_shape"), parsed.get("output_shape"), parsed)
     else:
         input_errors = validate_preprocessing(values["network_type"], parsed.get("input_shape"), parsed)
     for name, message in input_errors.items():

@@ -15,12 +15,14 @@ CNN rules follow upstream release v0.11.4 and keras3_tools v0.2.1.
 See docs/CNN_CONFIGURATION.md for source revisions, interface policies, and gaps.
 """
 from sys import float_info
+from itertools import zip_longest
 from input_preprocessing import PREPROCESSING_FIELDS, validate_preprocessing
 
 # Zero2Neuro dropout rates are optional. TensorFlow training requires 0 <= rate < 1.
+_DROPOUT_FIELDS = ("dropout", "dropout_input", "spatial_dropout", "rnn_dropout")
 DROPOUT_RULES = {
-    "minimum": dict.fromkeys(("dropout", "dropout_input", "spatial_dropout"), 0.0),
-    "exclusive_maximum": dict.fromkeys(("dropout", "dropout_input", "spatial_dropout"), 1.0),
+    "minimum": dict.fromkeys(_DROPOUT_FIELDS, 0.0),
+    "exclusive_maximum": dict.fromkeys(_DROPOUT_FIELDS, 1.0),
 }
 
 # String identifiers from the pinned Keras 3.10 activation registry, plus
@@ -75,11 +77,77 @@ CNN_CHOICES = {
     "conv_padding": ("valid", "same"),
     "conv_activation": ACTIVATION_VALUES,
 }
+RNN_TYPES = (("simple", "Simple RNN"), ("gru", "GRU"), ("lstm", "LSTM"))
+RNN_ACTIVATIONS = tuple(choice for choice in ACTIVATION_CHOICES if choice[0] != "elup1")
+RNN_CHOICES = {
+    "rnn_type": tuple(value for value, _ in RNN_TYPES),
+    "rnn_activation": tuple(value for value, _ in RNN_ACTIVATIONS),
+}
+RNN_INTEGERS = {"rnn_filters_last": 0, "rnn_pool_average_last": 1}
+RNN_REGULARIZERS = ("rnn_L1_regularization", "rnn_L2_regularization")
+RNN_FLOATS = ("rnn_dropout", *RNN_REGULARIZERS)
+RNN_FLAGS = ("rnn_unroll", "rnn_reverse_time")
+CNN_FIELDS = {*CNN_LIST_MINIMUMS, *CNN_CHOICES, "conv_batch_normalization", "spatial_dropout"}
 
 
 def expand_max_pooling(values, layer_count):
     """Expand the single-zero shorthand before passing the list upstream."""
     return [0] * layer_count if values == [0] else values
+
+
+def validate_convolution_fields(arguments, *, recurrent=False):
+    errors = {}
+    for name, minimum in CNN_LIST_MINIMUMS.items():
+        values = arguments.get(name)
+        if values is None and (recurrent or name in CNN_OPTIONAL_LIST_DEFAULTS):
+            continue
+        if (not isinstance(values, list) or not values
+                or any(type(v) is not int or v < minimum for v in values)):
+            errors[name] = f"{name} must be a non-empty list of integers at least {minimum}."
+    for name, choices in CNN_CHOICES.items():
+        if recurrent and not uses_convolution_option(name, arguments):
+            continue
+        if arguments.get(name) not in choices:
+            errors[name] = f"{name} must be one of: {', '.join(choices)}."
+    if type(arguments.get("conv_batch_normalization", False)) is not bool:
+        errors["conv_batch_normalization"] = "conv_batch_normalization must be a boolean flag."
+    for message in validate_config_values({"spatial_dropout": arguments.get("spatial_dropout")}, DROPOUT_RULES):
+        errors["spatial_dropout"] = message
+    return errors
+
+
+def uses_convolution_option(name, arguments):
+    """Whether an RNN uses the convolution activation or shared padding."""
+    if name == "conv_activation":
+        return arguments.get("conv_number_filters") is not None
+    return any(arguments.get(field) is not None for field in (
+        "conv_number_filters", "conv_pool_average_size", "conv_pool_size", "rnn_pool_average_last",
+    ))
+
+
+def spatial_after_window(spatial, window, step, same):
+    return [(d - (1 if same else window)) // step + 1 for d in spatial]
+
+
+def validate_spatial_stack(spatial, modules, padding):
+    """Return effective dimensions and the first collapsing field, if any."""
+    same = padding == "same"
+    for layer, (kernel, average, pool, stride) in enumerate(modules, start=1):
+        # Recurrent layers, spatial dropout and normalization preserve these dimensions.
+        for field, operation, size_label, window, step in (
+            ("conv_pool_average_size", "Average pooling", "pooling size", average, average),
+            ("conv_kernel_size", "Convolution", "kernel size", kernel, stride),
+            ("conv_pool_size", "Max pooling", "pooling size", pool, pool),
+        ):
+            if window is None or (field != "conv_kernel_size" and window <= 1):
+                continue
+            spatial = spatial_after_window(spatial, window, step, same)
+            if any(d <= 0 for d in spatial):
+                return spatial, {field: (
+                    f"{operation} at layer {layer} leaves no spatial cells. "
+                    f"Use a smaller {size_label} or same padding, or reduce earlier downsampling."
+                )}
+    return spatial, {}
 
 
 def validate_cnn_arguments(input_shape, arguments):
@@ -99,20 +167,7 @@ def validate_cnn_arguments(input_shape, arguments):
         )
     else:
         spatial = input_shape[:-1]
-    for name, minimum in CNN_LIST_MINIMUMS.items():
-        values = arguments.get(name)
-        if values is None and name in CNN_OPTIONAL_LIST_DEFAULTS:
-            continue
-        if (not isinstance(values, list) or not values
-                or any(type(v) is not int or v < minimum for v in values)):
-            errors[name] = f"{name} must be a non-empty list of integers at least {minimum}."
-    for name, choices in CNN_CHOICES.items():
-        if arguments.get(name) not in choices:
-            errors[name] = f"{name} must be one of: {', '.join(choices)}."
-    if type(arguments.get("conv_batch_normalization", False)) is not bool:
-        errors["conv_batch_normalization"] = "conv_batch_normalization must be a boolean flag."
-    for message in validate_config_values({"spatial_dropout": arguments.get("spatial_dropout")}, DROPOUT_RULES):
-        errors["spatial_dropout"] = message
+    errors.update(validate_convolution_fields(arguments))
 
     if "conv_number_filters" not in errors:
         layer_count = len(arguments["conv_number_filters"])
@@ -135,28 +190,88 @@ def validate_cnn_arguments(input_shape, arguments):
         for name, default in CNN_OPTIONAL_LIST_DEFAULTS.items()
     }
     max_pools = expand_max_pooling(arguments["conv_pool_size"], layer_count)
-    same = arguments["conv_padding"] == "same"
-    for layer, (kernel, average, pool, stride) in enumerate(zip(
-            arguments["conv_kernel_size"], optional_lists["conv_pool_average_size"],
-            max_pools, optional_lists["conv_strides"], strict=True), start=1):
-        # Spatial dropout and batch normalization leave the dimensions unchanged.
-        for field, operation, size_label, window, step in (
-            ("conv_pool_average_size", "Average pooling", "pooling size", max(1, average), max(1, average)),
-            ("conv_kernel_size", "Convolution", "kernel size", kernel, stride),
-            ("conv_pool_size", "Max pooling", "pooling size", max(1, pool), max(1, pool)),
-        ):
-            spatial = [(d - (1 if same else window)) // step + 1 for d in spatial]
-            if any(d <= 0 for d in spatial):
-                return {field: (
-                    f"{operation} at layer {layer} leaves no spatial cells. "
-                    f"Use a smaller {size_label} or same padding, or reduce earlier downsampling."
-                )}
+    modules = zip(arguments["conv_kernel_size"], optional_lists["conv_pool_average_size"],
+                  max_pools, optional_lists["conv_strides"], strict=True)
+    _, errors = validate_spatial_stack(spatial, modules, arguments["conv_padding"])
+    return errors
+
+
+def validate_rnn_arguments(input_shape, output_shape, arguments):
+    """Validate the one-dimensional sequence and the shared module positions."""
+    errors = validate_preprocessing("rnn", input_shape, arguments)
+    if arguments.get("tokenizer"):
+        steps = arguments.get("tokenizer_output_sequence_length")
+    elif "input_shape" not in errors:
+        rank = 1 if arguments.get("embedding") else 2
+        if (not isinstance(input_shape, list) or len(input_shape) != rank
+                or any(type(d) is not int or d <= 0 for d in input_shape)):
+            errors["input_shape"] = "For numeric RNN input, enter two positive integers: time steps and features per step."
+        else:
+            steps = input_shape[0]
+
+    for name, choices in RNN_CHOICES.items():
+        if arguments.get(name) not in choices:
+            errors[name] = ("Choose Simple RNN, GRU, or LSTM." if name == "rnn_type"
+                            else "Choose a supported recurrent activation. ELU+1 is available in the dense and convolution layers.")
+    filters = arguments.get("rnn_filters")
+    if filters is not None and (not isinstance(filters, list) or any(type(n) is not int or n < 1 for n in filters)):
+        errors["rnn_filters"] = "Enter one positive unit count per sequence layer, separated by commas."
+    for name, minimum in RNN_INTEGERS.items():
+        value = arguments.get(name)
+        if value is not None and (type(value) is not int or value < minimum):
+            errors[name] = f"Enter a whole number of at least {minimum} for {name}."
+    if not filters and not arguments.get("rnn_filters_last"):
+        errors.setdefault("rnn_filters", "Enter at least one sequence layer or a positive number of final recurrent units.")
+    for name in RNN_FLAGS:
+        if type(arguments.get(name, False)) is not bool:
+            errors[name] = f"{name} must be a boolean flag."
+    for rules in (DROPOUT_RULES, REGULARIZATION_RULES):
+        for message in validate_config_values({name: arguments.get(name) for name in RNN_FLOATS}, rules):
+            errors[message.split(" ", 1)[0]] = message
+    if all(arguments.get(name) is not None for name in RNN_REGULARIZERS):
+        for name in RNN_REGULARIZERS:
+            errors.setdefault(name, "The pinned builder requires choosing either recurrent L1 or recurrent L2. Leave the other blank.")
+
+    errors.update(validate_convolution_fields(arguments, recurrent=True))
+    conv_filters = arguments.get("conv_number_filters")
+    if "conv_number_filters" not in errors:
+        count = len(conv_filters or [])
+        for name in ("conv_kernel_size", "conv_strides"):
+            values = arguments.get(name)
+            if name not in errors and (values is not None or name == "conv_kernel_size"):
+                if len(values or []) != count:
+                    errors[name] = f"Enter {count} values for {name} to match the convolution filter count." if count else (
+                        "Enter convolution filters before specifying kernel sizes or strides."
+                    )
+    if errors:
+        return errors
+    kernels = arguments.get("conv_kernel_size") or []
+    strides = arguments.get("conv_strides") or [1] * len(kernels)
+    average = arguments.get("conv_pool_average_size") or []
+    maximum = arguments.get("conv_pool_size") or []
+    if arguments.get("conv_batch_normalization") and not (filters or kernels or average or maximum):
+        errors["conv_batch_normalization"] = "Module batch normalization requires a sequence layer or a convolution or pooling module."
+    padding = arguments.get("conv_padding", "valid")
+    spatial, spatial_errors = validate_spatial_stack([steps], zip_longest(kernels, average, maximum, strides), padding)
+    if spatial_errors:
+        return errors | spatial_errors
+    last_pool = arguments.get("rnn_pool_average_last")
+    if last_pool is not None:
+        spatial = spatial_after_window(spatial, last_pool, last_pool, padding == "same")
+        if spatial[0] <= 0:
+            errors["rnn_pool_average_last"] = "Final average pooling leaves no time steps. Use a smaller size or same padding."
+            return errors
+    if not arguments.get("rnn_filters_last") and len(output_shape or []) > 1 and spatial[0] != 1:
+        errors["output_shape"] = (
+            f"This model keeps {spatial[0]} time steps. Enter only the output features per step, "
+            "or add a final recurrent layer to produce one output per sequence."
+        )
     return errors
 
 # Zero2Neuro's optional float coefficients default to None; Keras requires
 # finite, non-negative values and does not impose an upper bound.
 REGULARIZATION_RULES = {
-    "minimum": {"L1_regularization": 0.0, "L2_regularization": 0.0},
+    "minimum": dict.fromkeys(("L1_regularization", "L2_regularization", *RNN_REGULARIZERS), 0.0),
 }
 
 _COMMON_REQUIRED = {"network_type", "input_shape", "output_shape"}
@@ -179,6 +294,12 @@ NETWORK_ARCHITECTURES = {
         "optional": _COMMON_OPTIONAL | {
             "conv_pool_average_size", "conv_padding", "conv_activation",
             "conv_batch_normalization", "conv_strides", "spatial_dropout",
+        },
+    },
+    "rnn": {
+        "required": _COMMON_REQUIRED | {"rnn_type"},
+        "optional": (_COMMON_OPTIONAL - {"dropout_input", "batch_normalization_input"}) | CNN_FIELDS | {
+            "rnn_filters", "rnn_activation", *RNN_INTEGERS, *RNN_FLOATS, *RNN_FLAGS,
         },
     },
 }

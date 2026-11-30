@@ -42,7 +42,8 @@ the Fully Connected builder. These groups are excluded from the FC inventory.
 | --- | --- | --- |
 | Fully Connected numeric | One positive feature count | Dense layers receive the numeric features. |
 | Fully Connected integer IDs | One positive sequence length | Enable embedding. Set a positive maximum token count and embedding width. IDs range from zero through maximum tokens minus one. The builder flattens the vectors before the dense stack. |
-| Fully Connected or 1D CNN text | `[1]` (enter `1` in the form) | Tokenization enables embedding. Set a maximum token count of at least two, a positive output sequence length and a positive embedding width. |
+| Fully Connected, 1D CNN, or RNN text | `[1]` (enter `1` in the form) | Tokenization enables embedding. Set a maximum token count of at least two, a positive output sequence length and a positive embedding width. |
+| RNN integer IDs | One positive sequence length | Enable embedding and set a positive maximum token count and embedding width. |
 | Numeric CNN | Spatial dimensions followed by channels | Use the existing 1D, 2D or 3D CNN shape and pooling rules. |
 
 Both switches default to false. The three numeric parameters are parser integers
@@ -54,8 +55,8 @@ sequence length. The raw string input shape is what gets written to the file.
 
 On an integer-only CNN the pinned builder selects convolution rank from the raw
 shape. A vector of IDs selects Conv3D and yields a rank error after embedding.
-The recurrent builder selects Conv1D for either preprocessing switch. The shared
-input rules and controls are available for a future recurrent form.
+The recurrent builder selects Conv1D for either preprocessing switch. See
+[Recurrent Neural Network configuration](RNN_CONFIGURATION.md).
 [Fully Connected implementation](https://github.com/Symbiotic-Computing-Laboratory/keras3_tools/blob/c7d63be937a6889fd5b2b4cfe9caa34e0c715f95/src/fully_connected_tools.py)
 and [CNN and recurrent implementation](https://github.com/Symbiotic-Computing-Laboratory/keras3_tools/blob/c7d63be937a6889fd5b2b4cfe9caa34e0c715f95/src/cnn_tools.py).
 
