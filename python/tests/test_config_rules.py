@@ -180,13 +180,20 @@ class TestConfigRules(unittest.TestCase):
                 self.assertEqual(len(validate_config_values({"rate": value}, rules)), 1)
 
     def test_activation_rules(self):
-        from config_rules import ACTIVATION_CHOICES, ACTIVATION_RULES, validate_config_values
+        from config_rules import ACTIVATION_RULES, ACTIVATION_VALUES, validate_config_values
 
-        for name, choices in ACTIVATION_CHOICES.items():
-            for choice in choices:
+        self.assertEqual(ACTIVATION_VALUES, (
+            "celu", "elu", "elup1", "exponential", "gelu", "hard_shrink", "hard_sigmoid",
+            "hard_silu", "hard_swish", "hard_tanh", "leaky_relu", "linear", "log_sigmoid",
+            "log_softmax", "mish", "relu", "relu6", "selu", "sigmoid", "silu", "soft_shrink",
+            "softmax", "softplus", "softsign", "sparse_plus", "sparse_sigmoid", "sparsemax",
+            "squareplus", "swish", "tanh", "tanh_shrink",
+        ))
+        for name in ("hidden_activation", "output_activation"):
+            for choice in ACTIVATION_VALUES:
                 arguments = {"hidden_activation": "elu", "output_activation": "linear", name: choice}
                 self.assertEqual(validate_config_values(arguments, ACTIVATION_RULES), [])
-            for invalid in (None, "", "unsupported"):
+            for invalid in (None, "", "unsupported", "threshold", "get", "deserialize", "serialize", "glu"):
                 arguments = {"hidden_activation": "elu", "output_activation": "linear", name: invalid}
                 self.assertTrue(validate_config_values(arguments, ACTIVATION_RULES))
 

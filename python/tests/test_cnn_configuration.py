@@ -87,6 +87,11 @@ class TestCnnGenerator(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, name):
                         generate_network_config(**cnn_arguments(**{name: value}))
 
+    def test_unusable_convolution_activations_are_rejected_by_generator(self):
+        for value in ("threshold", "get", "deserialize", "serialize", "glu"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "conv_activation"):
+                generate_network_config(**cnn_arguments(conv_activation=value))
+
     def test_pool_zero_and_one_skip_pooling(self):
         for value in (0, 1):
             with self.subTest(pool=value):
@@ -180,7 +185,7 @@ class TestCnnForm(unittest.TestCase):
                             ("conv_number_filters", "8,,16"), ("conv_kernel_size", "3.5, 3"),
                             ("conv_kernel_size", "3,"), ("conv_pool_size", "-1, 2"),
                             ("conv_pool_size", "2"), ("conv_padding", "causal"),
-                            ("conv_activation", "elup1")):
+                            ("conv_activation", "threshold")):
             with self.subTest(name=name, value=value):
                 page = self.client.post("/", data=dict(self.fields, **{name: value})).get_data(as_text=True)
                 self.assertNotIn('id="config-text"', page)
@@ -202,6 +207,20 @@ class TestCnnForm(unittest.TestCase):
         self.assertIn("--dropout=0.2", page)
         self.assertIn("--L1_regularization=0.001", page)
         self.assertIn("--batch_normalization\n", page)
+
+    def test_cnn_dropout_blank_missing_or_explicit_zero(self):
+        for values, expected in (
+            ({}, []),
+            ({"dropout": "", "dropout_input": ""}, []),
+            ({"dropout": "0", "dropout_input": "0"}, ["--dropout=0.0", "--dropout_input=0.0"]),
+        ):
+            with self.subTest(values=values):
+                page = self.client.post("/", data=dict(self.fields, **values)).get_data(as_text=True)
+                self.assertIn('id="config-text"', page)
+                self.assertEqual([line for line in page.splitlines() if line.startswith("--dropout")], expected)
+                for name in ("dropout", "dropout_input"):
+                    self.assertIn(f'value="{values.get(name, "")}"',
+                                  page.split(f'name="{name}"', 1)[1].split(">", 1)[0])
 
     def test_fc_ignores_invalid_cnn_values(self):
         page = self.client.post("/", data=dict(self.fields, network_type="fully_connected", input_shape="34",

@@ -7,30 +7,41 @@ option. Keep generation and underlying network rules in their existing modules.
 from config_generator import parse_integer_list, validate_hidden_units, validate_shape
 from config_rules import ACTIVATION_CHOICES, CNN_LIST_MINIMUMS, CNN_CHOICES, validate_cnn_arguments
 
+CNN_PADDING_LABELS = {
+    "valid": "Valid (no added border)",
+    "same": "Same (add border zeros)",
+}
+
 SELECT_FIELDS = {
     "network_type": {
         "label": "Network Type",
         "default": "fully_connected",
         "choices": (
-    ("fully_connected", "Fully Connected"),
-    ("cnn", "CNN"),
+            ("fully_connected", "Fully Connected"),
+            ("cnn", "CNN"),
         ),
     },
     "hidden_activation": {
         "label": "Hidden Activation",
         "default": "elu",
-        "choices": tuple(
-            (value, value.upper() if value != "tanh" else "Tanh")
-            for value in ACTIVATION_CHOICES["hidden_activation"]
-        ),
+        "choices": ACTIVATION_CHOICES,
     },
     "output_activation": {
         "label": "Output Activation",
         "default": "elup1",
+        "choices": ACTIVATION_CHOICES,
+    },
+    "conv_padding": {
+        "label": "Convolution Padding",
+        "default": "valid",
         "choices": tuple(
-            (value, "ELU+1" if value == "elup1" else value.capitalize())
-            for value in ACTIVATION_CHOICES["output_activation"]
+            (value, CNN_PADDING_LABELS[value]) for value in CNN_CHOICES["conv_padding"]
         ),
+    },
+    "conv_activation": {
+        "label": "Convolution Activation",
+        "default": "elu",
+        "choices": ACTIVATION_CHOICES,
     },
 }
 
@@ -46,15 +57,6 @@ CNN_LABELS = {
     "conv_kernel_size": "Kernel Sizes per Layer",
     "conv_pool_size": "Max-Pooling Sizes per Layer",
 }
-for name, choices in CNN_CHOICES.items():
-    SELECT_FIELDS[name] = {
-        "label": "Convolution Padding" if name == "conv_padding" else "Convolution Activation",
-        "default": choices[0],
-        "choices": tuple((value, {
-            "valid": "Valid (no added border)", "same": "Same (add border zeros)",
-            "elu": "ELU", "relu": "ReLU", "sigmoid": "Sigmoid", "tanh": "Tanh",
-        }[value]) for value in choices),
-    }
 
 
 def prepare_network_form(submitted=None):

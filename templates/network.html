@@ -59,8 +59,54 @@
                         </button>
                     </div>
 
-                        <input type="text" id="input_shape" name="input_shape" placeholder="{{ 'e.g. 128, 128, 3' if selected_network_type == 'cnn' else 'e.g. 34' }}" value="{{ values.input_shape }}" required {{ error_attributes("input_shape", errors) }}>
+                    <input type="text" id="input_shape" name="input_shape" placeholder="{{ 'e.g. 128, 128, 3' if selected_network_type == 'cnn' else 'e.g. 34' }}" value="{{ values.input_shape }}" required {{ error_attributes("input_shape", errors) }}>
                     {{ field_error("input_shape", errors) }}
+                </div>
+
+                <div class="form-group checkbox-group">
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="batch_normalization" name="batch_normalization"{% if values.batch_normalization %} checked{% endif %}>
+
+                        <label for="batch_normalization">Batch Normalization</label>
+
+                        <button type="button" class="info-button" aria-label="About batch normalization">
+                            i
+                            <span class="tooltip">
+                                Normalize values between hidden layers to help stabilize network training.
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group checkbox-group">
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="batch_normalization_input" name="batch_normalization_input"{% if values.batch_normalization_input %} checked{% endif %}>
+
+                        <label for="batch_normalization_input">Input Batch Normalization</label>
+
+                        <button type="button" class="info-button" aria-label="About input batch normalization">
+                            i
+                            <span class="tooltip">
+                                Turn on batch normalization for input layers.
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="dropout_input">Input Dropout Rate (optional)</label>
+                        <button type="button" class="info-button" aria-label="About input dropout">
+                            i
+                            <span class="tooltip">
+                                Fraction of input features temporarily turned off before the hidden layers during training.
+                                For example, 0.2 means 20%. Enter a value greater than or equal to 0 and less than 1; 0 turns input dropout off.
+                                Leave blank to use Zero2Neuro's default (no input dropout).
+                            </span>
+                        </button>
+                    </div>
+                    <input type="number" id="dropout_input" name="dropout_input" min="0" max="0.9999999999999999" step="any"
+                           placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout_input', '') }}">
                 </div>
             </section>
 
@@ -135,7 +181,7 @@
                         <label for="conv_activation">Convolution Activation</label>
                         <button type="button" class="info-button" aria-label="About convolution activation">
                             i
-                            <span class="tooltip">Rule applied to the patterns learned by every convolution layer. ELU is Zero2Neuro's default. These are suggested beginner choices.</span>
+                            <span class="tooltip">Rule applied to the patterns learned by every convolution layer. ELU is Zero2Neuro's default.</span>
                         </button>
                     </div>
                     <select id="conv_activation" name="conv_activation" {{ error_attributes("conv_activation", errors) }}>
@@ -214,22 +260,6 @@
 
                 <div class="form-group">
                     <div class="label-row">
-                        <label for="dropout_input">Input Dropout Rate (optional)</label>
-                        <button type="button" class="info-button" aria-label="About input dropout">
-                            i
-                            <span class="tooltip">
-                                Fraction of input features temporarily turned off before the hidden layers during training.
-                                For example, 0.2 means 20%. Enter a value greater than or equal to 0 and less than 1; 0 turns input dropout off.
-                                Leave blank to use Zero2Neuro's default (no input dropout).
-                            </span>
-                        </button>
-                    </div>
-                    <input type="number" id="dropout_input" name="dropout_input" min="0" max="0.9999999999999999" step="any"
-                           placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout_input', '') }}">
-                </div>
-
-                <div class="form-group">
-                    <div class="label-row">
                         <label for="L1_regularization">L1 Regularization Strength (optional)</label>
                         <button type="button" class="info-button" aria-label="About L1 regularization">
                             i
@@ -260,38 +290,6 @@
                     </div>
                     <input type="number" id="L2_regularization" name="L2_regularization" min="0" step="any"
                            placeholder="e.g. 0.001" value="{{ request.form.get('L2_regularization', '') }}">
-                </div>
-
-                <div class="form-group checkbox-group">
-                    <div class="checkbox-row">
-                        <input type="checkbox" id="batch_normalization" name="batch_normalization"{% if values.batch_normalization %} checked{% endif %}>
-
-                        <label for="batch_normalization">Batch Normalization</label>
-
-                        <button type="button" class="info-button" aria-label="About batch normalization">
-                            i
-                            <span class="tooltip">
-                                Normalize values between hidden layers to help stabilize network training.
-                            </span>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="form-group checkbox-group">
-                    <div class="checkbox-row">
-
-                        <input type="checkbox" id="batch_normalization_input" name="batch_normalization_input"{% if values.batch_normalization_input %} checked{% endif %}>
-
-                        <label for="batch_normalization_input">Input Batch Normalization</label>
-
-                        <button type="button" class="info-button" aria-label="About input batch normalization">
-                            i
-                            <span class="tooltip">
-                                Turn on batch normalization for input layers.
-                            </span>
-                        </button>
-
-                    </div>
                 </div>
             </fieldset>
 

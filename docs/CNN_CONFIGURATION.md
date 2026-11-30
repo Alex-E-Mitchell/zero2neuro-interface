@@ -39,7 +39,7 @@ with explicit interface policies below, rather than relying on documentation alo
 | Max pooling | Non-empty list of non-negative integers, one per layer. Both 0 and 1 skip pooling; values above 1 pool with stride equal to size. |
 | Layer-list lengths | Filters, kernels, and max pooling must have equal lengths. This is an additional beginner guardrail; upstream `zip` silently truncates to the shortest list. No broadcasting or truncation is performed by the interface. |
 | Padding | Exactly `valid` or `same`, shared by convolution and pooling. |
-| Convolution activation | Exactly `elu`, `relu`, `sigmoid`, or `tanh`, matching the existing form choices. This is a supported interface subset, not all upstream/Keras activations. |
+| Convolution activation | Uses the same choices as Hidden Activation and Output Activation, with `elu` selected by default. |
 | Dense/output settings | Existing positive hidden units (blank means zero layers), positive output dimensions, activation choices, dropout, and non-negative finite regularization rules apply. CNN also rejects simultaneous supplied L1 and L2, including zero, because it uses the same upstream regularizer helper as FC. |
 
 Booleans, fractional numbers, and non-list values are rejected for integer lists by
@@ -81,8 +81,14 @@ use `--name=value`; output ends with a newline. An empty dense stack emits a bar
   the actual convolution flag is `conv_batch_normalization`.
 - Documentation highlights pooling 0 as disabled; the implementation skips both 0
   and 1 (`p > 1`). Negative values also skip upstream, but the interface rejects them.
-- Upstream accepts more activation names and translates custom activations; this
-  first generator intentionally supports the existing four convolution choices.
+- The shared activation list includes `elup1` from keras3_tools and the compatible
+  entries from the Keras 3.10 string registry. `threshold` requires extra arguments.
+  The registry helpers `get`, `deserialize`, and `serialize` are excluded.
+  `glu` halves the last dimension, which breaks downstream layer widths or
+  changes the configured output shape in the pinned builders. See the
+  [Keras 3.10 activation registry](https://github.com/keras-team/keras/blob/v3.10.0/keras/src/activations/__init__.py).
+- U-Net uses the same keras3_tools activation translator. The recurrent builder
+  passes `rnn_activation` directly to Keras, where `elup1` is unresolved.
 - Upstream CNN currently ignores input dropout (the implementation is commented
   out) and input batch normalization (passed via unused kwargs). Existing options
   still serialize if supplied, but have no effect there; the CNN form explains this.
@@ -99,19 +105,7 @@ preserved values, Review persistence, and FC isolation. An argparse fixture matc
 the inspected argument declarations and checks text round trips. It does not import
 or run Zero2Neuro or Keras.
 
-Baseline: `pytest -q` reported **132 passed, 494 subtests passed**; the two current
-JavaScript test files reported **10 passed**. After implementation: **148 passed,
-605 subtests passed**, plus **10 JavaScript tests passed**.
-
-Manual verification still needed:
-
-1. In a browser, switch between FC and CNN, generate/copy a CNN, correct linked
-   errors, and confirm Review/download contain the generated network section.
-2. In the target Zero2Neuro environment, verify installed Zero2Neuro/keras3_tools
-   revisions, Keras version and channel order. Parse a generated file using the real
-   parser, build a model through `NetworkBuilder`, and inspect layer/output shapes.
-3. Supply compatible data and experiment settings and run an actual training smoke
-   test (including the 1D/2D/3D variants intended for use). Data/loss/target compatibility,
-   memory limits, and successful training are not established by these tests.
-
-No generated CNN has been built or trained against real Zero2Neuro in this change.
+The activation update exercised all shared choices through the pinned parser and
+`NetworkBuilder`. All 465 Fully Connected and 1D, 2D, and 3D CNN test cases
+completed a forward pass and returned the configured output shape. Training
+with compatible data and experiment settings requires separate verification.

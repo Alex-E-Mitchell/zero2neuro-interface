@@ -23,18 +23,55 @@ DROPOUT_RULES = {
     "exclusive_maximum": {"dropout": 1.0, "dropout_input": 1.0},
 }
 
-ACTIVATION_CHOICES = {
-    "hidden_activation": ("elu", "relu", "sigmoid", "tanh"),
-    "output_activation": ("elup1", "linear", "sigmoid", "softmax"),
+# String identifiers from the pinned Keras 3.10 activation registry, plus
+# keras3_tools' elup1 translation. Threshold requires extra arguments.
+# GLU halves the last dimension, breaking shape assumptions in the builders.
+ACTIVATION_CHOICES = (
+    ("celu", "CELU"),
+    ("elu", "ELU"),
+    ("elup1", "ELU+1"),
+    ("exponential", "Exponential"),
+    ("gelu", "GELU"),
+    ("hard_shrink", "Hard Shrink"),
+    ("hard_sigmoid", "Hard Sigmoid"),
+    ("hard_silu", "Hard SiLU"),
+    ("hard_swish", "Hard Swish"),
+    ("hard_tanh", "Hard Tanh"),
+    ("leaky_relu", "Leaky ReLU"),
+    ("linear", "Linear"),
+    ("log_sigmoid", "Log Sigmoid"),
+    ("log_softmax", "Log Softmax"),
+    ("mish", "Mish"),
+    ("relu", "ReLU"),
+    ("relu6", "ReLU6"),
+    ("selu", "SELU"),
+    ("sigmoid", "Sigmoid"),
+    ("silu", "SiLU"),
+    ("soft_shrink", "Soft Shrink"),
+    ("softmax", "Softmax"),
+    ("softplus", "Softplus"),
+    ("softsign", "Softsign"),
+    ("sparse_plus", "Sparse Plus"),
+    ("sparse_sigmoid", "Sparse Sigmoid"),
+    ("sparsemax", "Sparsemax"),
+    ("squareplus", "Squareplus"),
+    ("swish", "Swish"),
+    ("tanh", "Tanh"),
+    ("tanh_shrink", "Tanh Shrink"),
+)
+ACTIVATION_VALUES = tuple(value for value, _ in ACTIVATION_CHOICES)
+_DENSE_ACTIVATION_FIELDS = ("hidden_activation", "output_activation")
+ACTIVATION_RULES = {
+    "required": _DENSE_ACTIVATION_FIELDS,
+    "choices": dict.fromkeys(_DENSE_ACTIVATION_FIELDS, ACTIVATION_VALUES),
 }
-ACTIVATION_RULES = {"required": set(ACTIVATION_CHOICES), "choices": ACTIVATION_CHOICES}
 
 CNN_LIST_MINIMUMS = {
     "conv_number_filters": 1, "conv_kernel_size": 1, "conv_pool_size": 0,
 }
 CNN_CHOICES = {
     "conv_padding": ("valid", "same"),
-    "conv_activation": ("elu", "relu", "sigmoid", "tanh"),
+    "conv_activation": ACTIVATION_VALUES,
 }
 
 

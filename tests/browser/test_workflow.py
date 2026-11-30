@@ -118,6 +118,23 @@ def test_network_error_correction_preserves_saved_configuration(page):
     expect(page.locator('#config-text')).to_be_visible()
 
 
+def test_cnn_dropout_is_optional_and_serializes_explicit_zero(page):
+    fill_network(page, cnn=True)
+    dropout_fields = [page.locator('#dropout'), page.locator('#dropout_input')]
+    for field in dropout_fields:
+        expect(field).to_have_value('')
+
+    generate(page)
+    preview = page.locator('#config-text')
+    expect(preview).to_be_visible()
+    expect(preview).not_to_contain_text('--dropout')
+
+    for field in dropout_fields:
+        field.fill('0')
+    generate(page)
+    expect(preview).to_contain_text('--dropout=0.0\n--dropout_input=0.0\n')
+
+
 def test_data_dynamic_fields_and_error_correction(page):
     navigate(page, 'Data')
     fill_data(page)
@@ -179,6 +196,10 @@ def test_fresh_browser_session_cannot_download_another_users_config(page, new_co
 def test_unsent_drafts_return_and_clear_is_scoped_to_one_page(page):
     fill_network(page, cnn=True)
     page.locator('#batch_normalization').check()
+    page.locator('#batch_normalization_input').check()
+    page.locator('#conv_activation').select_option('elup1')
+    page.locator('#dropout').fill('0')
+    page.locator('#dropout_input').fill('0.25')
     navigate(page, 'Data')
     fill_data(page)
     page.locator('#data_fold_split').select_option('random')
@@ -192,6 +213,10 @@ def test_unsent_drafts_return_and_clear_is_scoped_to_one_page(page):
     expect(page.locator('#cnn-fields')).to_be_visible()
     expect(page.locator('#conv_number_filters')).to_have_value('8')
     expect(page.locator('#batch_normalization')).to_be_checked()
+    expect(page.locator('#batch_normalization_input')).to_be_checked()
+    expect(page.locator('#conv_activation')).to_have_value('elup1')
+    expect(page.locator('#dropout')).to_have_value('0')
+    expect(page.locator('#dropout_input')).to_have_value('0.25')
     # Cancel preserves entries; accepting resets only Network's browser draft.
     page.once('dialog', lambda dialog: dialog.dismiss())
     page.get_by_role('button', name='Clear Inputs', exact=True).click()
@@ -200,6 +225,12 @@ def test_unsent_drafts_return_and_clear_is_scoped_to_one_page(page):
     page.get_by_role('button', name='Clear Inputs', exact=True).click()
     expect(page.locator('#input_shape')).to_have_value('')
     expect(page.locator('#network_type')).to_have_value('fully_connected')
+    page.locator('#network_type').select_option('cnn')
+    expect(page.locator('#conv_activation')).to_have_value('elu')
+    expect(page.locator('#batch_normalization')).not_to_be_checked()
+    expect(page.locator('#batch_normalization_input')).not_to_be_checked()
+    expect(page.locator('#dropout')).to_have_value('')
+    expect(page.locator('#dropout_input')).to_have_value('')
     navigate(page, 'Data')
     expect(page.locator('#data_inputs')).to_have_value('In 0\nIn 1')
     expect(page.locator('#data_n_folds')).to_be_visible()
