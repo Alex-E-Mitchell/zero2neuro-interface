@@ -14,14 +14,13 @@ use parser defaults [10]. Activations have defaults and hidden layers may be emp
 CNN rules follow upstream release v0.11.4 and keras3_tools v0.2.1.
 See docs/CNN_CONFIGURATION.md for source revisions, interface policies, and gaps.
 """
-import math
+from sys import float_info
 from input_preprocessing import PREPROCESSING_FIELDS, validate_preprocessing
 
-# Zero2Neuro --dropout and --dropout_input are optional floats (default None), passed to Keras
-# Dropout. The TensorFlow backend requires 0 <= rate < 1 during training.
+# Zero2Neuro dropout rates are optional. TensorFlow training requires 0 <= rate < 1.
 DROPOUT_RULES = {
-    "minimum": {"dropout": 0.0, "dropout_input": 0.0},
-    "exclusive_maximum": {"dropout": 1.0, "dropout_input": 1.0},
+    "minimum": dict.fromkeys(("dropout", "dropout_input", "spatial_dropout"), 0.0),
+    "exclusive_maximum": dict.fromkeys(("dropout", "dropout_input", "spatial_dropout"), 1.0),
 }
 
 # String identifiers from the pinned Keras 3.10 activation registry, plus
@@ -69,18 +68,25 @@ ACTIVATION_RULES = {
 
 CNN_LIST_MINIMUMS = {
     "conv_number_filters": 1, "conv_kernel_size": 1, "conv_pool_size": 0,
+    "conv_pool_average_size": 0, "conv_strides": 1,
 }
+CNN_OPTIONAL_LIST_DEFAULTS = {"conv_pool_average_size": 0, "conv_strides": 1}
 CNN_CHOICES = {
     "conv_padding": ("valid", "same"),
     "conv_activation": ACTIVATION_VALUES,
 }
 
 
+def expand_max_pooling(values, layer_count):
+    """Expand the single-zero shorthand before passing the list upstream."""
+    return [0] * layer_count if values == [0] else values
+
+
 def validate_cnn_arguments(input_shape, arguments):
     """Return field errors for the supported channels-last CNN subset.
 
     Equal nonempty lists are interface policy: upstream zip silently truncates.
-    Stride is 1, average pooling is omitted, and max pooling uses its size as stride.
+    Omitted strides are 1 and omitted average pooling is skipped upstream.
     """
     errors = validate_preprocessing("cnn", input_shape, arguments)
     if arguments.get("tokenizer"):
@@ -95,34 +101,56 @@ def validate_cnn_arguments(input_shape, arguments):
         spatial = input_shape[:-1]
     for name, minimum in CNN_LIST_MINIMUMS.items():
         values = arguments.get(name)
+        if values is None and name in CNN_OPTIONAL_LIST_DEFAULTS:
+            continue
         if (not isinstance(values, list) or not values
                 or any(type(v) is not int or v < minimum for v in values)):
             errors[name] = f"{name} must be a non-empty list of integers at least {minimum}."
     for name, choices in CNN_CHOICES.items():
         if arguments.get(name) not in choices:
             errors[name] = f"{name} must be one of: {', '.join(choices)}."
-    if any(name in errors for name in CNN_LIST_MINIMUMS):
-        return errors
-    if len({len(arguments[name]) for name in CNN_LIST_MINIMUMS}) != 1:
+    if type(arguments.get("conv_batch_normalization", False)) is not bool:
+        errors["conv_batch_normalization"] = "conv_batch_normalization must be a boolean flag."
+    for message in validate_config_values({"spatial_dropout": arguments.get("spatial_dropout")}, DROPOUT_RULES):
+        errors["spatial_dropout"] = message
+
+    if "conv_number_filters" not in errors:
+        layer_count = len(arguments["conv_number_filters"])
         for name in CNN_LIST_MINIMUMS:
-            errors[name] = "Filters, kernel sizes, and max-pooling sizes must have the same number of layers."
+            values = arguments.get(name)
+            if name in errors or values is None:
+                continue
+            if name == "conv_pool_size":
+                values = expand_max_pooling(values, layer_count)
+            if len(values) != layer_count:
+                errors[name] = (
+                    f"{name} and filters must describe the same number of layers. "
+                    f"Enter {layer_count} values to match the filter list."
+                )
     if errors:
         return errors
 
-    for layer, (kernel, pool) in enumerate(zip(
-            arguments["conv_kernel_size"], arguments["conv_pool_size"]), start=1):
-        if arguments["conv_padding"] == "valid":
-            spatial = [d - kernel + 1 for d in spatial]
+    optional_lists = {
+        name: arguments.get(name) or [default] * layer_count
+        for name, default in CNN_OPTIONAL_LIST_DEFAULTS.items()
+    }
+    max_pools = expand_max_pooling(arguments["conv_pool_size"], layer_count)
+    same = arguments["conv_padding"] == "same"
+    for layer, (kernel, average, pool, stride) in enumerate(zip(
+            arguments["conv_kernel_size"], optional_lists["conv_pool_average_size"],
+            max_pools, optional_lists["conv_strides"], strict=True), start=1):
+        # Spatial dropout and batch normalization leave the dimensions unchanged.
+        for field, operation, size_label, window, step in (
+            ("conv_pool_average_size", "Average pooling", "pooling size", max(1, average), max(1, average)),
+            ("conv_kernel_size", "Convolution", "kernel size", kernel, stride),
+            ("conv_pool_size", "Max pooling", "pooling size", max(1, pool), max(1, pool)),
+        ):
+            spatial = [(d - (1 if same else window)) // step + 1 for d in spatial]
             if any(d <= 0 for d in spatial):
-                errors["conv_kernel_size"] = f"Convolution layer {layer} leaves no spatial cells; reduce its kernel size or use same padding."
-                break
-        if pool > 1:
-            spatial = ([(d + pool - 1) // pool for d in spatial]
-                       if arguments["conv_padding"] == "same"
-                       else [d // pool for d in spatial])
-            if any(d <= 0 for d in spatial):
-                errors["conv_pool_size"] = f"Max pooling at layer {layer} leaves no spatial cells; reduce its size or use same padding."
-                break
+                return {field: (
+                    f"{operation} at layer {layer} leaves no spatial cells. "
+                    f"Use a smaller {size_label} or same padding, or reduce earlier downsampling."
+                )}
     return errors
 
 # Zero2Neuro's optional float coefficients default to None; Keras requires
@@ -220,7 +248,7 @@ def validate_config_values(arguments, rules):
 
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 message = f"{name} must be a number."
-            elif not math.isfinite(value):
+            elif not -float_info.max <= value <= float_info.max:
                 message = f"{name} must be a finite number."
             elif bound == "minimum" and value < limit:
                 message = f"{name} must be at least {limit}."

@@ -5,7 +5,10 @@ option. Keep generation and underlying network rules in their existing modules.
 """
 
 from config_generator import parse_integer_list, validate_hidden_units, validate_shape
-from config_rules import ACTIVATION_CHOICES, CNN_LIST_MINIMUMS, CNN_CHOICES, validate_cnn_arguments
+from config_rules import (
+    ACTIVATION_CHOICES, CNN_CHOICES, CNN_LIST_MINIMUMS, CNN_OPTIONAL_LIST_DEFAULTS,
+    validate_cnn_arguments,
+)
 from input_preprocessing import (
     EMBEDDING_INTEGERS, PREPROCESSING_FIELDS, TOKENIZER_SELECTS,
     active_preprocessing, parse_vocabulary, validate_preprocessing,
@@ -60,6 +63,8 @@ CNN_LABELS = {
     "conv_number_filters": "Filters per Layer",
     "conv_kernel_size": "Kernel Sizes per Layer",
     "conv_pool_size": "Max-Pooling Sizes per Layer",
+    "conv_pool_average_size": "Average-Pooling Sizes per Layer",
+    "conv_strides": "Convolution Strides per Layer",
 }
 
 
@@ -75,6 +80,7 @@ def prepare_network_form(submitted=None):
     values.update({name: field["default"] for name, field in SELECT_FIELDS.items()})
     values.update({name: False for name in CHECKBOX_FIELDS})
     values.update({name: "" for name in CNN_LIST_MINIMUMS})
+    values.update(conv_batch_normalization=False, spatial_dropout="")
     values.update({name: "" for name in PREPROCESSING_FIELDS})
     values.update(tokenizer=False, embedding=False)
     parsed, errors = {}, {}
@@ -130,14 +136,23 @@ def prepare_network_form(submitted=None):
             preprocessing[name] = values[name] or None
     parsed.update(preprocessing)
 
+    is_cnn = values["network_type"] == "cnn"
     for name in CNN_LIST_MINIMUMS:
         values[name] = submitted.get(name, "")
-        if values["network_type"] == "cnn":
+        if is_cnn and (values[name].strip() or name not in CNN_OPTIONAL_LIST_DEFAULTS):
             try:
                 parsed[name] = parse_integer_list(values[name], CNN_LABELS[name])
             except ValueError as exc:
                 errors[name] = str(exc)
-    if values["network_type"] == "cnn":
+    values["conv_batch_normalization"] = "conv_batch_normalization" in submitted
+    values["spatial_dropout"] = submitted.get("spatial_dropout", "")
+    if is_cnn:
+        parsed["conv_batch_normalization"] = values["conv_batch_normalization"]
+        if values["spatial_dropout"].strip():
+            try:
+                parsed["spatial_dropout"] = float(values["spatial_dropout"])
+            except ValueError:
+                errors["spatial_dropout"] = "Enter a number from 0 up to, but less than, 1."
         input_errors = validate_cnn_arguments(parsed.get("input_shape"), parsed)
     else:
         input_errors = validate_preprocessing(values["network_type"], parsed.get("input_shape"), parsed)

@@ -1,20 +1,19 @@
 # CNN configuration generator
 
-The Network page generates CNN configuration text for the five existing convolution
-fields: filters, kernel sizes, max-pooling sizes, padding, and activation. It also
-supports the existing dense/output settings after upstream's global max pooling.
-Fully Connected configuration behavior remains supported.
+The Network page exposes all nine CNN-specific arguments passed by the pinned
+Zero2Neuro builder. Common network options cover input and output shapes, the
+dense stack and regularization. Text inputs use the shared tokenization and
+embedding settings. See [Network input arguments](NETWORK_INPUTS.md).
 
 ## Inspected sources
 
-Inspected before implementation on November 5, 2026. GitHub's current default
-branch for both repositories was `release`:
+The implementation follows these pinned upstream releases.
 
 - Zero2Neuro v0.11.4, commit `55638d7eab68e8dc1a173af15f567ba607a383d2`:
   [parser.py](https://github.com/Symbiotic-Computing-Laboratory/zero2neuro/blob/55638d7eab68e8dc1a173af15f567ba607a383d2/src/parser.py),
   [network_builder.py](https://github.com/Symbiotic-Computing-Laboratory/zero2neuro/blob/55638d7eab68e8dc1a173af15f567ba607a383d2/src/network_builder.py),
   [CNN documentation](https://github.com/Symbiotic-Computing-Laboratory/zero2neuro/blob/55638d7eab68e8dc1a173af15f567ba607a383d2/docs/modules/networkbuilder/cnn.md),
-  [CNN details](https://github.com/Symbiotic-Computing-Laboratory/zero2neuro/blob/55638d7eab68e8dc1a173af15f567ba607a383d2/docs/modules/networkbuilder/cnn_details.md),
+  [published CNN details](https://symbiotic-computing-laboratory.github.io/zero2neuro/stable/docs/modules/networkbuilder/cnn_details.html),
   and [argument reference](https://github.com/Symbiotic-Computing-Laboratory/zero2neuro/blob/55638d7eab68e8dc1a173af15f567ba607a383d2/docs/api/args_list.md).
 - The builder imports the actual CNN from sibling `keras3_tools`.
   Its current release v0.2.1, commit `c7d63be937a6889fd5b2b4cfe9caa34e0c715f95`:
@@ -26,55 +25,56 @@ branch for both repositories was `release`:
   and [MaxPooling2D](https://keras.io/api/layers/pooling_layers/max_pooling2d/)
   documentation for padding, channel order, and spatial-size arithmetic.
 
-No upstream files were modified. Implementation is based on these code paths,
-with explicit interface policies below, rather than relying on documentation alone.
-
-## Validation and serialization
+## Arguments and defaults
 
 | Field | Rule |
 | --- | --- |
 | Input shape | Numeric inputs take 2, 3, or 4 positive integers with channels last. Text input takes a single dimension of 1. Its sequence length determines the spatial size and its embedding dimensions determine the channel count. |
-| Filters | Non-empty list of positive integers, one count per convolution layer. |
-| Kernels | Non-empty list of positive integers, one per layer. A scalar expands equally over all spatial axes. |
-| Max pooling | Non-empty list of non-negative integers, one per layer. Both 0 and 1 skip pooling; values above 1 pool with stride equal to size. |
-| Layer-list lengths | Filters, kernels, and max pooling must have equal lengths. This is an additional beginner guardrail; upstream `zip` silently truncates to the shortest list. No broadcasting or truncation is performed by the interface. |
-| Padding | Exactly `valid` or `same`, shared by convolution and pooling. |
-| Convolution activation | Uses the same choices as Hidden Activation and Output Activation, with `elu` selected by default. |
-| Dense/output settings | Existing positive hidden units (blank means zero layers), positive output dimensions, activation choices, dropout, and non-negative finite regularization rules apply. CNN also rejects simultaneous supplied L1 and L2, including zero, because it uses the same upstream regularizer helper as FC. |
+| `conv_number_filters` | Required positive integers, one per layer. This count determines how many values the other lists need. |
+| `conv_kernel_size` | Required positive integers, one per layer. Each kernel size applies to all spatial axes. |
+| `conv_pool_size` | Required non-negative integers, one per layer. A single `0` expands to one zero per layer. 0 and 1 skip max pooling. |
+| `conv_pool_average_size` | Optional non-negative integers, one per layer when supplied. 0 and 1 skip average pooling. Blank omits the argument and skips average pooling throughout. |
+| `conv_strides` | Optional positive integers, one per layer when supplied. Each stride applies to all spatial axes. Blank omits the argument and uses stride 1 throughout. |
+| `conv_padding` | `valid` by default. `same` is also supported. Applies to convolution and both pooling operations. |
+| `conv_activation` | `elu` by default. Shares activation choices with the dense layers and output. |
+| `conv_batch_normalization` | Optional flag for convolution layers. `batch_normalization` controls the dense stack and the normalization before the output layer. `batch_normalization_input` concerns the input and is ignored by the pinned CNN builder. |
+| `spatial_dropout` | Optional finite rate in `[0, 1)`, including the parser alias `sdropout`. The file uses the canonical name. Blank omits the argument. Explicit 0 is serialized and skips dropout. |
 
-Booleans, fractional numbers, and non-list values are rejected for integer lists by
-the generator. Form lists must contain comma-separated whole numbers; missing,
-blank, malformed, or trailing/empty items are rejected. Invalid submissions retain
-entered text and show field-linked feedback. CNN validation runs only for CNN;
-retained CNN values cannot invalidate an FC submission. Invalid submissions clear
-the previously saved network section so Review cannot export stale CNN text.
+Enter comma-separated whole numbers in the form. Filter and kernel lists must be
+nonempty and have the same length. Max pooling and any supplied optional lists
+must also match the filter count after expanding the max-pooling zero shorthand.
+These checks avoid the pinned builder's shortest-list truncation. Invalid
+submissions preserve entered text and previously saved Review configurations.
+CNN-only fields stay in the draft during a switch to Fully Connected and are
+excluded from validation and export in that mode.
 
-Spatial dimensions are checked through every layer in order. With `valid` padding,
-convolution produces `d - k + 1`; pooling produces `floor(d / p)` when `p > 1`.
-With `same` padding, convolution preserves spatial dimensions (stride 1) and pooling
-produces `ceil(d / p)`. Every intermediate dimension must remain positive. This
-also catches later-layer collapse, rather than checking only the original input.
+## Spatial validation and serialization
+
+Each layer runs average pooling, convolution and activation, spatial dropout,
+convolution batch normalization, then max pooling. A final global max pooling
+layer precedes the dense stack. With a dimension `d`, kernel or pooling window
+`k`, and stride `s`, `valid` yields `floor((d - k) / s) + 1` and `same`
+yields `ceil(d / s)`. Both pooling operations use their window size as their
+stride. Spatial dropout and batch normalization preserve dimensions. Every
+intermediate spatial dimension must remain positive. For tokenized inputs,
+validation starts with the tokenizer's output sequence length. The raw shape
+`[1]` is still written to the configuration file.
 
 Lists serialize as an option followed by one integer on each line. Scalar options
-use `--name=value`; output ends with a newline. An empty dense stack emits a bare
+use `--name=value` and switches use bare flags. An empty dense stack emits a bare
 `--number_hidden_units`, which parses to `[]` rather than the parser's `None`.
 
 ## Assumptions and discrepancies
 
-- The parser declares convolution lists as optional (`None`), but the builder passes
-  these values explicitly into a stack that calls `len`/`zip` on them. Python helper
-  defaults therefore do not rescue missing parser values. The interface requires
-  explicit non-empty lists and shapes as a beginner policy.
+- The parser defaults filters, kernels, and max pooling to `None`. The builder
+  passes those values to a stack that expects iterable lists. The form requires
+  all three lists and an explicit input shape.
 - Tokenized text uses Conv1D. Standalone embedding of an integer sequence selects
   Conv3D in the pinned CNN builder and fails on the embedded tensor's rank.
   See [Network input arguments](NETWORK_INPUTS.md).
 - Channel order assumes Keras `channels_last`, matching official Zero2Neuro examples.
   Upstream does not explicitly set `data_format`; a user's Keras configuration can
   change it. Confirm this setting in the actual execution environment.
-- Average pooling and strides are not fields in the current CNN form. They are
-  omitted, yielding no average pooling and convolution stride 1. Spatial dropout
-  and convolution batch normalization are also omitted. The existing shared batch
-  normalization control applies to the dense stack, not convolution layers.
 - The argument reference calls max pooling and strides single integers, but the
   current parser uses `nargs='+'` lists. The details page spells average pooling
   `conv_average_pool_size`; the parser/builder use `conv_pool_average_size`.
@@ -91,20 +91,24 @@ use `--name=value`; output ends with a newline. An empty dense stack emits a bar
 - U-Net uses the same keras3_tools activation translator. The recurrent builder
   passes `rnn_activation` directly to Keras, where `elup1` is unresolved.
 - Upstream CNN currently ignores input dropout (the implementation is commented
-  out) and input batch normalization (passed via unused kwargs). Existing options
-  still serialize if supplied, but have no effect there; the CNN form explains this.
+  out) and input batch normalization (passed via unused kwargs). The form explains
+  this. Input dropout and hidden-layer dropout default to blank.
+- Global max pooling, bias, kernel initialization and input dtype inference are
+  internal builder settings without CNN parser options.
 - The regularizer helper calls `keras.regularizers.l1l2` when both L1 and L2 are
   supplied. The interface's existing installed-version compatibility guard is also
   applied to CNN, which uses the same helper. Verify against the target Keras
   version before relaxing this rule.
 
-## Verification and remaining manual work
+## Verification
 
 The tests cover direct generator validation, exact text, supported CNN ranks and
-choices, pooling boundaries, spatial collapse, mismatched lists, malformed forms,
-preserved values, Review persistence, and FC isolation. An argparse fixture matches
-the inspected argument declarations and checks text round trips. It does not import
-or run Zero2Neuro or Keras.
+choices, pooling and stride boundaries, spatial collapse, mismatched lists,
+malformed forms, preserved drafts, Review downloads, and FC isolation. The
+argparse fixture checks serialization. Browser tests use the real Zero2Neuro
+parser. Model checks on Keras 3.10.0 and TensorFlow 2.18.0 exercised the new
+options and confirmed layer order and intermediate shapes with both padding
+modes for numeric 1D, 2D, and 3D CNNs and tokenized 1D CNNs.
 
 The activation update exercised all shared choices through the pinned parser and
 `NetworkBuilder`. All 465 Fully Connected and 1D, 2D, and 3D CNN test cases

@@ -47,13 +47,24 @@ def fill_experiment(page):
 def test_forms_to_review_and_downloaded_zip(page, tmp_path, cnn):
     # CNN here checks serialization/export, not compatibility with the XOR CSV.
     fill_network(page, cnn)
+    if cnn:
+        page.locator('#conv_number_filters').fill('8, 16')
+        page.locator('#conv_kernel_size').fill('3, 3')
+        page.locator('#conv_pool_size').fill('0')
+        page.locator('#conv_pool_average_size').fill('2, 0')
+        page.locator('#conv_strides').fill('2, 1')
+        page.locator('#conv_batch_normalization').check()
+        page.locator('#spatial_dropout').fill('0.15')
     generate(page)
     expect(page.locator('#config-text')).to_be_visible()
     network = page.locator('#config-text').inner_text()
     assert '--network_type=' + ('cnn' if cnn else 'fully_connected') in network
     assert '--input_shape\n' + ('28\n28\n1' if cnn else '2') in network
     if cnn:
-        assert '--conv_number_filters\n8' in network
+        for fragment in ('--conv_number_filters\n8\n16\n', '--conv_pool_size\n0\n0\n',
+                         '--conv_pool_average_size\n2\n0\n', '--conv_strides\n2\n1\n',
+                         '--conv_batch_normalization\n', '--spatial_dropout=0.15\n'):
+            assert fragment in network
     navigate(page, 'Data')
     fill_data(page)
     generate(page)
@@ -252,6 +263,23 @@ def test_unsent_drafts_return_and_clear_is_scoped_to_one_page(page):
     page.locator('#conv_activation').select_option('elup1')
     page.locator('#dropout').fill('0')
     page.locator('#dropout_input').fill('0.25')
+    page.locator('#conv_pool_average_size').fill('2')
+    page.locator('#conv_strides').fill('2')
+    page.locator('#spatial_dropout').fill('1')
+    page.locator('#conv_batch_normalization').check()
+    page.locator('#network_type').select_option('fully_connected')
+    page.locator('#input_shape').fill('4')
+    generate(page)
+    expect(page.locator('#config-text')).to_be_visible()
+    assert '--conv_' not in page.locator('#config-text').inner_text()
+    assert '--spatial_dropout' not in page.locator('#config-text').inner_text()
+    expect(page.locator('#cnn-fields')).to_be_hidden()
+    page.locator('#network_type').select_option('cnn')
+    page.locator('#input_shape').fill('28, 28, 1')
+    expect(page.locator('#spatial_dropout')).to_have_value('1')
+    generate(page)
+    expect(page.locator('#spatial_dropout-error')).to_be_visible()
+    page.locator('#spatial_dropout').fill('0.25')
     navigate(page, 'Data')
     fill_data(page)
     page.locator('#data_fold_split').select_option('random')
@@ -269,6 +297,10 @@ def test_unsent_drafts_return_and_clear_is_scoped_to_one_page(page):
     expect(page.locator('#conv_activation')).to_have_value('elup1')
     expect(page.locator('#dropout')).to_have_value('0')
     expect(page.locator('#dropout_input')).to_have_value('0.25')
+    expect(page.locator('#conv_pool_average_size')).to_have_value('2')
+    expect(page.locator('#conv_strides')).to_have_value('2')
+    expect(page.locator('#spatial_dropout')).to_have_value('0.25')
+    expect(page.locator('#conv_batch_normalization')).to_be_checked()
     # Cancel preserves entries; accepting resets only Network's browser draft.
     page.once('dialog', lambda dialog: dialog.dismiss())
     page.get_by_role('button', name='Clear Inputs', exact=True).click()
@@ -283,6 +315,10 @@ def test_unsent_drafts_return_and_clear_is_scoped_to_one_page(page):
     expect(page.locator('#batch_normalization_input')).not_to_be_checked()
     expect(page.locator('#dropout')).to_have_value('')
     expect(page.locator('#dropout_input')).to_have_value('')
+    expect(page.locator('#conv_pool_average_size')).to_have_value('')
+    expect(page.locator('#conv_strides')).to_have_value('')
+    expect(page.locator('#spatial_dropout')).to_have_value('')
+    expect(page.locator('#conv_batch_normalization')).not_to_be_checked()
     navigate(page, 'Data')
     expect(page.locator('#data_inputs')).to_have_value('In 0\nIn 1')
     expect(page.locator('#data_n_folds')).to_be_visible()

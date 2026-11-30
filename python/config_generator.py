@@ -1,5 +1,6 @@
 from config_rules import (
-    ACTIVATION_RULES, DROPOUT_RULES, REGULARIZATION_RULES,
+    ACTIVATION_RULES, CNN_LIST_MINIMUMS, DROPOUT_RULES, REGULARIZATION_RULES,
+    expand_max_pooling,
     validate_config_values, validate_required_arguments, validate_cnn_arguments,
 )
 from input_preprocessing import active_preprocessing, validate_preprocessing
@@ -47,6 +48,10 @@ def generate_network_config(
     conv_padding="valid",
     conv_activation="elu",
     *,
+    conv_pool_average_size=None,
+    conv_batch_normalization=False,
+    conv_strides=None,
+    spatial_dropout=None,
     tokenizer=False,
     embedding=False,
     tokenizer_max_tokens=None,
@@ -70,8 +75,12 @@ def generate_network_config(
         "conv_number_filters": conv_number_filters,
         "conv_kernel_size": conv_kernel_size,
         "conv_pool_size": conv_pool_size,
+        "conv_pool_average_size": conv_pool_average_size,
+        "conv_strides": conv_strides,
         "conv_padding": conv_padding,
         "conv_activation": conv_activation,
+        "conv_batch_normalization": conv_batch_normalization,
+        "spatial_dropout": spatial_dropout,
     }
     validate_required_arguments(network_type, {
         "network_type": network_type,
@@ -132,10 +141,16 @@ def generate_network_config(
         elif value is not None:
             lines.append(f"--{name}={value}")
     if network_type == "cnn":
-        for name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size"):
-            lines.append(f"--{name}")
-            lines.extend(str(value) for value in cnn_arguments[name])
+        cnn_arguments["conv_pool_size"] = expand_max_pooling(conv_pool_size, len(conv_number_filters))
+        for name in CNN_LIST_MINIMUMS:
+            if cnn_arguments[name] is not None:
+                lines.append(f"--{name}")
+                lines.extend(str(value) for value in cnn_arguments[name])
         lines.extend((f"--conv_padding={conv_padding}", f"--conv_activation={conv_activation}"))
+        if conv_batch_normalization:
+            lines.append("--conv_batch_normalization")
+        if spatial_dropout is not None:
+            lines.append(f"--spatial_dropout={float(spatial_dropout)}")
     lines.append("--number_hidden_units")
     lines.extend(str(unit) for unit in hidden_units)
     lines.append(f"--hidden_activation={hidden_activation}")

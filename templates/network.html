@@ -120,7 +120,8 @@
                     </div>
                 </div>
                 <p>Each position in the lists describes the same layer. For two layers, try filters 8, 16;
-                    kernel sizes 3, 3; and max-pooling sizes 0, 2. All three lists must be non-empty and have the same number of layers.</p>
+                    kernel sizes 3, 3; and max-pooling sizes 0, 2. These lists must describe the same number of layers.
+                    Optional lists also match the filter count when supplied.</p>
 
                 <div class="form-group">
                     <div class="label-row">
@@ -153,12 +154,38 @@
                         <label for="conv_pool_size">Max-Pooling Sizes per Layer</label>
                         <button type="button" class="info-button" aria-label="About convolution max pooling">
                             i
-                            <span class="tooltip">Pooling reduces spatial size by keeping the largest nearby values. Enter one integer per layer, such as 0, 2: 0 skips pooling, while 2 uses a 2 by 2 region for images. Pooling happens after convolution.</span>
+                            <span class="tooltip">Pooling reduces spatial size by keeping the largest nearby values after convolution. Enter one integer per layer, such as 0, 2. A value of 0 skips pooling in that layer. Enter a single 0 to skip max pooling in every layer.</span>
                         </button>
                     </div>
                     <input type="text" id="conv_pool_size" name="conv_pool_size" placeholder="e.g. 0, 2"
                            value="{{ values.conv_pool_size }}" {{ error_attributes("conv_pool_size", errors) }}>
                     {{ field_error("conv_pool_size", errors) }}
+                </div>
+
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="conv_pool_average_size">Average-Pooling Sizes per Layer (optional)</label>
+                        <button type="button" class="info-button" aria-label="About average pooling">
+                            i
+                            <span class="tooltip">Average nearby values before each convolution. Enter one non-negative integer per layer. A 0 or 1 skips pooling in that layer. Leave blank to skip average pooling throughout.</span>
+                        </button>
+                    </div>
+                    <input type="text" id="conv_pool_average_size" name="conv_pool_average_size" placeholder="e.g. 2, 0"
+                           value="{{ values.conv_pool_average_size }}" {{ error_attributes("conv_pool_average_size", errors) }}>
+                    {{ field_error("conv_pool_average_size", errors) }}
+                </div>
+
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="conv_strides">Convolution Strides per Layer (optional)</label>
+                        <button type="button" class="info-button" aria-label="About convolution strides">
+                            i
+                            <span class="tooltip">How many cells the kernel moves at a time along each spatial axis. Enter one positive integer per layer. Leave blank to use a stride of 1 throughout.</span>
+                        </button>
+                    </div>
+                    <input type="text" id="conv_strides" name="conv_strides" placeholder="e.g. 1, 2"
+                           value="{{ values.conv_strides }}" {{ error_attributes("conv_strides", errors) }}>
+                    {{ field_error("conv_strides", errors) }}
                 </div>
 
                 <div class="form-group">
@@ -193,6 +220,31 @@
                         {% endfor %}
                     </select>
                     {{ field_error("conv_activation", errors) }}
+                </div>
+
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="spatial_dropout">Spatial Dropout Rate (optional)</label>
+                        <button type="button" class="info-button" aria-label="About spatial dropout">
+                            i
+                            <span class="tooltip">Randomly drops entire feature channels after each convolution during training. Enter a rate from 0 up to, but less than, 1. Blank or 0 skips spatial dropout.</span>
+                        </button>
+                    </div>
+                    <input type="number" id="spatial_dropout" name="spatial_dropout" min="0" max="0.9999999999999999"
+                           step="any" placeholder="e.g. 0.1 (10%)"
+                           value="{{ values.spatial_dropout }}" {{ error_attributes("spatial_dropout", errors) }}>
+                    {{ field_error("spatial_dropout", errors) }}
+                </div>
+
+                <div class="form-group checkbox-group">
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="conv_batch_normalization" name="conv_batch_normalization"{% if values.conv_batch_normalization %} checked{% endif %}>
+                        <label for="conv_batch_normalization">Convolution Batch Normalization</label>
+                        <button type="button" class="info-button" aria-label="About convolution batch normalization">
+                            i
+                            <span class="tooltip">Normalize feature channels in each convolution layer, after any spatial dropout and before max pooling.</span>
+                        </button>
+                    </div>
                 </div>
             </section>
 

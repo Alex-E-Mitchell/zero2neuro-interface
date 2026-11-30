@@ -53,7 +53,8 @@ class TestCnnGenerator(unittest.TestCase):
                 for activation in ("elu", "relu", "sigmoid", "tanh"):
                     with self.subTest(shape=shape, padding=padding, activation=activation):
                         text = generate_network_config(**cnn_arguments(
-                            input_shape=shape, conv_padding=padding, conv_activation=activation))
+                            input_shape=shape, conv_padding=padding, conv_activation=activation,
+                            conv_pool_average_size=[2, 0], conv_strides=[1, 2]))
                         self.assertIn(f"--conv_activation={activation}\n", text)
                         self.assertIn(f"--conv_padding={padding}\n", text)
 
@@ -64,17 +65,20 @@ class TestCnnGenerator(unittest.TestCase):
                 generate_network_config(**cnn_arguments(input_shape=shape))
 
     def test_invalid_layer_lists(self):
-        for name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size"):
-            for value in (None, [], "3, 3", (3, 3), [True, 3], [3.5, 3],
+        for name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size",
+                     "conv_pool_average_size", "conv_strides"):
+            missing = (None,) if name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size") else ()
+            for value in (*missing, [], "3, 3", (3, 3), [True, 3], [3.5, 3],
                           [-1, 3], [None, 3], [float("inf"), 3], [float("nan"), 3]):
                 with self.subTest(name=name, value=value), self.assertRaises(ValueError):
                     generate_network_config(**cnn_arguments(**{name: value}))
-        for name in ("conv_number_filters", "conv_kernel_size"):
+        for name in ("conv_number_filters", "conv_kernel_size", "conv_strides"):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 generate_network_config(**cnn_arguments(**{name: [0, 3]}))
 
     def test_equal_layer_lengths_required(self):
-        for name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size"):
+        for name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size",
+                     "conv_pool_average_size", "conv_strides"):
             for value in ([3], [3, 3, 3]):
                 with self.subTest(name=name, value=value):
                     with self.assertRaisesRegex(ValueError, "same number of layers"):
@@ -97,8 +101,61 @@ class TestCnnGenerator(unittest.TestCase):
             with self.subTest(pool=value):
                 text = generate_network_config(**cnn_arguments(
                     input_shape=[1, 1], conv_number_filters=[1],
-                    conv_kernel_size=[1], conv_pool_size=[value]))
+                    conv_kernel_size=[1], conv_pool_size=[value], conv_pool_average_size=[value]))
                 self.assertIn(f"--conv_pool_size\n{value}\n", text)
+
+    def test_cnn_options_serialize_exactly_and_expand_only_max_pooling_zero(self):
+        arguments = cnn_arguments(conv_pool_size=[0], conv_pool_average_size=[2, 1],
+                                  conv_strides=[1, 2], conv_batch_normalization=True,
+                                  spatial_dropout=0, batch_normalization_input=True)
+        text = generate_network_config(**arguments)
+        self.assertEqual(text.split("--conv_pool_size\n")[1].split("--number_hidden_units\n")[0],
+                         "0\n0\n--conv_pool_average_size\n2\n1\n--conv_strides\n1\n2\n"
+                         "--conv_padding=valid\n--conv_activation=elu\n"
+                         "--conv_batch_normalization\n--spatial_dropout=0.0\n")
+        self.assertEqual(arguments["conv_pool_size"], [0])
+        self.assertIn("--batch_normalization_input\n", text)
+        self.assertNotIn("--batch_normalization\n", text)
+        for name, value in (("conv_pool_size", 1), ("conv_pool_average_size", 0), ("conv_strides", 1)):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
+                generate_network_config(**cnn_arguments(**{name: [value]}))
+
+    def test_regularization_types_and_spatial_dropout_range(self):
+        for rate in (True, "0.2", -0.1, 1, float("nan"), float("inf"), 10**400):
+            with self.subTest(rate=rate), self.assertRaisesRegex(ValueError, "spatial_dropout"):
+                generate_network_config(**cnn_arguments(spatial_dropout=rate))
+        self.assertIn("--spatial_dropout=0.15\n", generate_network_config(**cnn_arguments(spatial_dropout=0.15)))
+        with self.assertRaisesRegex(ValueError, "conv_batch_normalization"):
+            generate_network_config(**cnn_arguments(conv_batch_normalization="false"))
+
+    def test_average_pooling_and_strides_change_later_spatial_checks(self):
+        cases = (
+            ({"input_shape": [7, 1], "conv_pool_average_size": [8, 0]}, "conv_pool_average_size", 1),
+            ({"input_shape": [7, 1], "conv_pool_average_size": [3, 0]}, "conv_kernel_size", 1),
+            ({"input_shape": [9, 1], "conv_kernel_size": [3, 1], "conv_strides": [3, 1],
+              "conv_pool_size": [4, 0]}, "conv_pool_size", 1),
+            ({"input_shape": [9, 1], "conv_pool_average_size": [0, 4],
+              "conv_strides": [3, 1], "conv_pool_size": [0]}, "conv_pool_average_size", 2),
+        )
+        for options, field, layer in cases:
+            arguments = cnn_arguments(**options)
+            with self.subTest(options=options):
+                errors = validate_cnn_arguments(arguments["input_shape"], arguments)
+                self.assertIn(f"layer {layer}", errors[field])
+                generate_network_config(**(arguments | {"conv_padding": "same"}))
+
+    def test_tokenized_spatial_validation_uses_effective_length(self):
+        arguments = cnn_arguments(input_shape=[1], tokenizer=True, tokenizer_max_tokens=20,
+                                  embedding_dimensions=3, tokenizer_output_sequence_length=11,
+                                  conv_pool_average_size=[2, 0], conv_strides=[2, 1],
+                                  conv_pool_size=[0], conv_kernel_size=[3, 2])
+        text = generate_network_config(**arguments)
+        self.assertIn("--input_shape\n1\n", text)
+        self.assertIn("--embedding\n", text)
+        with self.assertRaisesRegex(ValueError, "Convolution at layer 2"):
+            generate_network_config(**(arguments | {"tokenizer_output_sequence_length": 8}))
+        with self.assertRaisesRegex(ValueError, "CNN builder requires tokenization"):
+            generate_network_config(**(arguments | {"input_shape": [11], "tokenizer": False, "embedding": True}))
 
     def test_spatial_collapse_and_boundaries(self):
         cases = (
@@ -147,8 +204,11 @@ class TestCnnGenerator(unittest.TestCase):
         parser.add_argument("--input_shape", dest="input_shape0", nargs="+", type=int)
         parser.add_argument("--output_shape", dest="output_shape0", nargs="+", type=int)
         parser.add_argument("--number_hidden_units", nargs="*", type=int)
-        for name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size"):
+        for name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size",
+                     "conv_pool_average_size", "conv_strides"):
             parser.add_argument("--" + name, nargs="+", type=int)
+        parser.add_argument("--conv_batch_normalization", action="store_true")
+        parser.add_argument("--spatial_dropout", "--sdropout", type=float)
         for units in ([], [64, 32]):
             with self.subTest(units=units):
                 result = parser.parse_args(generate_network_config(**cnn_arguments(hidden_units=units)).splitlines())
@@ -160,6 +220,10 @@ class TestCnnGenerator(unittest.TestCase):
                 self.assertEqual(result.conv_pool_size, [0, 2])
                 self.assertEqual(result.conv_padding, "valid")
                 self.assertEqual(result.conv_activation, "elu")
+                self.assertIsNone(result.conv_pool_average_size)
+                self.assertIsNone(result.conv_strides)
+                self.assertIsNone(result.spatial_dropout)
+                self.assertFalse(result.conv_batch_normalization)
 
 
 class TestCnnForm(unittest.TestCase):
@@ -185,6 +249,9 @@ class TestCnnForm(unittest.TestCase):
                             ("conv_number_filters", "8,,16"), ("conv_kernel_size", "3.5, 3"),
                             ("conv_kernel_size", "3,"), ("conv_pool_size", "-1, 2"),
                             ("conv_pool_size", "2"), ("conv_padding", "causal"),
+                            ("conv_pool_average_size", "2"), ("conv_pool_average_size", "-1, 0"),
+                            ("conv_strides", "2"), ("conv_strides", "0, 1"),
+                            ("spatial_dropout", "1"), ("spatial_dropout", "bad"),
                             ("conv_activation", "threshold")):
             with self.subTest(name=name, value=value):
                 page = self.client.post("/", data=dict(self.fields, **{name: value})).get_data(as_text=True)
@@ -225,9 +292,12 @@ class TestCnnForm(unittest.TestCase):
     def test_fc_ignores_invalid_cnn_values(self):
         page = self.client.post("/", data=dict(self.fields, network_type="fully_connected", input_shape="34",
                                               conv_kernel_size="bad", conv_padding="bad",
-                                              conv_activation="bad")).get_data(as_text=True)
+                                              conv_activation="bad", conv_strides="0",
+                                              conv_pool_average_size="bad", spatial_dropout="1",
+                                              conv_batch_normalization="on")).get_data(as_text=True)
         self.assertIn("--network_type=fully_connected", page)
         self.assertNotIn("--conv_", page)
+        self.assertNotIn("--spatial_dropout", page)
 
 
 if __name__ == "__main__":

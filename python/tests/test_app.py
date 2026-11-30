@@ -382,7 +382,8 @@ class TestNetworkForm(unittest.TestCase):
         fields = re.search(r'<(?:fieldset|section)[^>]*id="cnn-fields"[^>]*>(.*?)</(?:fieldset|section)>', page, re.DOTALL).group(1)
         names = re.findall(r'<(?:input|select)[^>]*name="([^"]+)"', fields)
         self.assertEqual(set(names), {"conv_number_filters", "conv_kernel_size", "conv_pool_size",
-                                     "conv_padding", "conv_activation"})
+                                     "conv_padding", "conv_activation", "conv_pool_average_size",
+                                     "conv_strides", "conv_batch_normalization", "spatial_dropout"})
         rules = NETWORK_ARCHITECTURES["cnn"]
         self.assertTrue(set(names) <= rules["required"] | rules["optional"])
         for name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size"):

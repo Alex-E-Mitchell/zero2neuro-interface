@@ -8,7 +8,7 @@ const script = fs.readFileSync(path.join(__dirname, "../../static/dropout_valida
 
 function page(initialValue = "") {
     const inputs = {};
-    for (const id of ["dropout", "dropout_input"]) {
+    for (const id of ["dropout", "dropout_input", "spatial_dropout"]) {
         const events = {};
         inputs[id] = {
             value: initialValue,
@@ -24,7 +24,11 @@ function page(initialValue = "") {
     return inputs;
 }
 
-for (const [id, label] of [["dropout", "Dropout rate"], ["dropout_input", "Input dropout rate"]]) {
+for (const [id, label] of [
+    ["dropout", "Dropout rate"],
+    ["dropout_input", "Input dropout rate"],
+    ["spatial_dropout", "Spatial dropout rate"],
+]) {
     test(`${id}: exclusive range message on input and native invalid events`, () => {
         const input = page()[id];
         for (const value of ["1", "1.0", "1.1", "-0.1"]) {
