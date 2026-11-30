@@ -13,6 +13,7 @@ from config_store import save_config
 from config_rules import (
     NETWORK_ARCHITECTURES,
     DROPOUT_RULES,
+    JOINT_REGULARIZATION_ERROR,
     REGULARIZATION_RULES,
     validate_config_values,
 )
@@ -46,7 +47,7 @@ def network():
             len(request.form.getlist("network_type")) > 1
             or selected_network_type not in NETWORK_ARCHITECTURES
         ):
-            errors["network_type"] = "Unknown network type. Choose Fully Connected, CNN, or Recurrent Neural Network (RNN)."
+            errors["network_type"] = "Unknown network type. Choose Fully Connected, CNN, RNN, or U-Net."
             
         optional_values = {}
 
@@ -56,7 +57,8 @@ def network():
             "L1_regularization",
             "L2_regularization",
         ):
-            if name == "dropout_input" and selected_network_type == "rnn":
+            if ((name == "dropout_input" and selected_network_type in ("rnn", "unet"))
+                    or (name == "dropout" and selected_network_type == "unet")):
                 continue
             raw = request.form.get(name, "").strip()
 
@@ -73,6 +75,12 @@ def network():
             for message in validate_config_values(optional_values, rules):
                 field_name = message.split(" ", 1)[0]
                 errors[field_name] = message
+
+        if selected_network_type == "unet":
+            penalties = ("L1_regularization", "L2_regularization")
+            if all(optional_values.get(name) is not None for name in penalties):
+                for name in penalties:
+                    errors.setdefault(name, JOINT_REGULARIZATION_ERROR)
 
         if not errors:
             try:

@@ -90,6 +90,8 @@ use `--name=value` and switches use bare flags. An empty dense stack emits a bar
   [Keras 3.10 activation registry](https://github.com/keras-team/keras/blob/v3.10.0/keras/src/activations/__init__.py).
 - U-Net uses the same keras3_tools activation translator. The recurrent builder
   passes `rnn_activation` directly to Keras, where `elup1` is unresolved.
+  U-Net refinement uses the decoder padding and supports stride-1 convolution
+  and max pooling. See [U-Net configuration](UNET_CONFIGURATION.md).
   See [Recurrent Neural Network configuration](RNN_CONFIGURATION.md) for the
   recurrent convolution and pooling rules.
 - Upstream CNN currently ignores input dropout (the implementation is commented

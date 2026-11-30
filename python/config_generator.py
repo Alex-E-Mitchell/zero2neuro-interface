@@ -1,7 +1,9 @@
 from config_rules import (
-    ACTIVATION_RULES, CNN_LIST_MINIMUMS, DROPOUT_RULES, REGULARIZATION_RULES,
-    RNN_FLAGS, RNN_FLOATS, RNN_INTEGERS, expand_max_pooling, uses_convolution_option,
+    ACTIVATION_RULES, CNN_LIST_MINIMUMS, DROPOUT_RULES, JOINT_REGULARIZATION_ERROR, REGULARIZATION_RULES,
+    RNN_FLAGS, RNN_FLOATS, RNN_INTEGERS, UNET_CHOICES, UNET_LIST_MINIMUMS, UNET_REFINEMENT_LISTS,
+    expand_kernel_size, expand_max_pooling, unet_refinement_arguments, uses_convolution_option,
     validate_config_values, validate_required_arguments, validate_cnn_arguments, validate_rnn_arguments,
+    validate_unet_arguments,
 )
 from input_preprocessing import active_preprocessing, validate_preprocessing
 
@@ -29,13 +31,20 @@ def parse_integer_list(text, field_name, allow_empty=False):
         raise ValueError(f"{field_name} must contain comma-separated integers.") from None
 
 
+def append_integer_lists(lines, arguments, names):
+    for name in names:
+        if arguments[name] is not None:
+            lines.append(f"--{name}")
+            lines.extend(str(value) for value in arguments[name])
+
+
 def generate_network_config(
     network_type,
     input_shape,
-    hidden_units,
-    hidden_activation,
-    output_shape,
-    output_activation,
+    hidden_units=None,
+    hidden_activation=None,
+    output_shape=None,
+    output_activation=None,
     batch_normalization=False,
     batch_normalization_input=False,
     dropout=None,
@@ -71,10 +80,17 @@ def generate_network_config(
     rnn_unroll=False,
     rnn_pool_average_last=None,
     rnn_reverse_time=False,
+    unet_activation="elu",
+    unet_kernel_size=None,
+    unet_padding="same",
+    unet_number_filters=None,
+    unet_pool_size=None,
+    skip_type="concat",
 ):
     """Generate a small Zero2Neuro-style network configuration string."""
 
-    preprocessing = active_preprocessing({
+    is_unet = network_type == "unet"
+    preprocessing = {} if is_unet else active_preprocessing({
         "tokenizer": tokenizer, "embedding": embedding,
         "tokenizer_max_tokens": tokenizer_max_tokens, "embedding_dimensions": embedding_dimensions,
         "tokenizer_standardize": tokenizer_standardize, "tokenizer_split": tokenizer_split,
@@ -99,6 +115,11 @@ def generate_network_config(
         "rnn_unroll": rnn_unroll, "rnn_pool_average_last": rnn_pool_average_last,
         "rnn_reverse_time": rnn_reverse_time,
     }
+    unet_arguments = {
+        "unet_activation": unet_activation, "unet_padding": unet_padding, "skip_type": skip_type,
+        "unet_number_filters": unet_number_filters, "unet_pool_size": unet_pool_size,
+        "unet_kernel_size": expand_kernel_size(unet_kernel_size, unet_number_filters) if is_unet else None,
+    }
     validate_required_arguments(network_type, {
         "network_type": network_type,
         "input_shape": input_shape,
@@ -108,6 +129,7 @@ def generate_network_config(
         "output_activation": output_activation,
         **cnn_arguments,
         **rnn_arguments,
+        **unet_arguments,
     })
 
     if not validate_shape(input_shape):
@@ -127,29 +149,31 @@ def generate_network_config(
         input_errors = validate_rnn_arguments(
             input_shape, output_shape, {**rnn_arguments, **cnn_arguments, **preprocessing},
         )
+    elif is_unet:
+        input_errors = validate_unet_arguments(
+            input_shape, output_shape, {**unet_arguments, **cnn_arguments, "output_activation": output_activation},
+        )
     else:
         input_errors = validate_preprocessing(network_type, input_shape, preprocessing)
     if input_errors:
         raise ValueError(" ".join(input_errors.values()))
 
-    if not validate_hidden_units(hidden_units):
+    if not is_unet and not validate_hidden_units(hidden_units):
         raise ValueError("Hidden layer sizes must be positive integers.")
 
     if network_type == "rnn":
         dropout_input = None
         batch_normalization_input = False
-    dropout_rates = {"dropout": dropout, "dropout_input": dropout_input}
+    dropout_rates = {} if is_unet else {"dropout": dropout, "dropout_input": dropout_input}
     regularization = {"L1_regularization": L1_regularization, "L2_regularization": L2_regularization}
     errors = validate_config_values(dropout_rates, DROPOUT_RULES)
     errors.extend(validate_config_values(regularization, REGULARIZATION_RULES))
-    errors.extend(validate_config_values({
-        "hidden_activation": hidden_activation, "output_activation": output_activation,
-    }, ACTIVATION_RULES))
+    if not is_unet:
+        errors.extend(validate_config_values({
+            "hidden_activation": hidden_activation, "output_activation": output_activation,
+        }, ACTIVATION_RULES))
     if L1_regularization is not None and L2_regularization is not None:
-        errors.append(
-            "L1 and L2 regularization cannot be supplied together with the installed "
-            "Zero2Neuro/Keras version. Leave one field blank; zero still counts as supplied."
-        )
+        errors.append(JOINT_REGULARIZATION_ERROR)
     if errors:
         raise ValueError(" ".join(errors))
 
@@ -182,26 +206,34 @@ def generate_network_config(
         elif conv_number_filters and conv_strides is None:
             # Unlike the CNN stack, the pinned RNN stack passes None to Conv1D.
             cnn_arguments["conv_strides"] = [1] * len(conv_number_filters)
-        for name in CNN_LIST_MINIMUMS:
-            if cnn_arguments[name] is not None:
-                lines.append(f"--{name}")
-                lines.extend(str(value) for value in cnn_arguments[name])
+        append_integer_lists(lines, cnn_arguments, CNN_LIST_MINIMUMS)
         for name in ("conv_padding", "conv_activation"):
             if network_type == "cnn" or uses_convolution_option(name, {**cnn_arguments, **rnn_arguments}):
                 lines.append(f"--{name}={cnn_arguments[name]}")
+    if is_unet:
+        append_integer_lists(lines, unet_arguments, UNET_LIST_MINIMUMS)
+        lines.extend(f"--{name}={unet_arguments[name]}" for name in UNET_CHOICES)
+        if conv_number_filters:
+            refinement = unet_refinement_arguments(cnn_arguments)
+            refinement["conv_pool_size"] = expand_max_pooling(conv_pool_size, len(conv_number_filters))
+            append_integer_lists(lines, refinement, UNET_REFINEMENT_LISTS)
+            lines.append(f"--conv_activation={conv_activation}")
+        # The decoder shares the refinement padding even when refinement is off.
+        if conv_number_filters or conv_padding != "valid":
+            lines.append(f"--conv_padding={conv_padding}")
+    if network_type in ("cnn", "rnn", "unet"):
         if conv_batch_normalization:
             lines.append("--conv_batch_normalization")
         if spatial_dropout is not None:
             lines.append(f"--spatial_dropout={float(spatial_dropout)}")
-    lines.append("--number_hidden_units")
-    lines.extend(str(unit) for unit in hidden_units)
-    lines.append(f"--hidden_activation={hidden_activation}")
-
-    if batch_normalization:
-        lines.append("--batch_normalization")
-
-    if batch_normalization_input:
-        lines.append("--batch_normalization_input")
+    if not is_unet:
+        lines.append("--number_hidden_units")
+        lines.extend(str(unit) for unit in hidden_units)
+        lines.append(f"--hidden_activation={hidden_activation}")
+        if batch_normalization:
+            lines.append("--batch_normalization")
+        if batch_normalization_input:
+            lines.append("--batch_normalization_input")
 
     for name, value in {**dropout_rates, **regularization}.items():
         if value is not None:
@@ -209,6 +241,7 @@ def generate_network_config(
 
     lines.append("--output_shape")
     lines.extend(str(dimension) for dimension in output_shape)
-    lines.append(f"--output_activation={output_activation}")
+    if output_activation is not None:
+        lines.append(f"--output_activation={output_activation}")
 
     return "\n".join(lines) + "\n"

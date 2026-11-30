@@ -10,14 +10,14 @@ from config_generator import generate_network_config
 
 class TestConfigRules(unittest.TestCase):
     def test_registry_structure(self):
-        self.assertEqual(set(NETWORK_ARCHITECTURES), {"fully_connected", "cnn", "rnn"})
-        for rules in NETWORK_ARCHITECTURES.values():
+        self.assertEqual(set(NETWORK_ARCHITECTURES), {"fully_connected", "cnn", "rnn", "unet"})
+        for architecture, rules in NETWORK_ARCHITECTURES.items():
             self.assertEqual(set(rules), {"required", "optional"})
             self.assertIsInstance(rules["required"], set)
             self.assertIsInstance(rules["optional"], set)
             self.assertFalse(rules["required"] & rules["optional"])
             self.assertTrue({"network_type", "input_shape", "output_shape"} <= rules["required"])
-            self.assertIn("number_hidden_units", rules["optional"])
+            self.assertEqual("number_hidden_units" in rules["optional"], architecture != "unet")
         self.assertTrue({"conv_kernel_size", "conv_number_filters", "conv_pool_size"}
                         <= NETWORK_ARCHITECTURES["cnn"]["required"])
 

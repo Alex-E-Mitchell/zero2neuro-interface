@@ -397,6 +397,81 @@ def test_rnn_draft_model_settings_and_review_downloads(page):
     expect(page.locator("#convolution-lists")).to_be_hidden()
 
 
+def test_unet_drafts_refinement_errors_and_review_exports(page):
+    fill_network(page)
+    page.locator("#output_activation").select_option("elup1")
+    page.locator("#tokenizer").check()
+    page.locator("#network_type").select_option("unet")
+    expect(page.locator("#unet-fields")).to_be_visible()
+    expect(page.locator("#tokenizer")).to_be_hidden()
+    expect(page.locator("#hidden_units")).to_be_hidden()
+    expect(page.locator("#output_activation")).to_have_value("linear")
+    expect(page.locator('#output_activation option[value="elup1"]')).to_be_disabled()
+    expect(page.locator("#convolution-padding-setting")).to_be_visible()
+    expect(page.locator("#convolution-lists")).to_be_hidden()
+    page.locator("#input_shape").fill("31, 16, 3")
+    page.locator("#unet_number_filters").fill("4, 8")
+    page.locator("#unet_kernel_size").fill("3")
+    page.locator("#unet_pool_size").fill("2, 0")
+    page.locator("#conv_padding").select_option("same")
+    generate(page)
+    expect(page.locator("#input_shape-error")).to_contain_text("downsampling factor (2)")
+    page.locator("#input_shape").fill("32, 16, 3")
+    page.locator("#output_activation").select_option("softmax")
+    page.locator("#unet_refinement").check()
+    expect(page.get_by_role("heading", name="Additional CNN Stack")).to_be_visible()
+    expect(page.locator("#conv_strides")).to_be_hidden()
+    expect(page.locator("#conv_pool_average_size")).to_be_hidden()
+    page.locator("#conv_number_filters").fill("4, 3")
+    page.locator("#conv_kernel_size").fill("3")
+    page.locator("#conv_pool_size").fill("0, 2")
+    page.locator("#spatial_dropout").fill("0.2")
+    page.locator("#conv_batch_normalization").check()
+    for architecture in ("fully_connected", "cnn", "rnn"):
+        page.locator("#network_type").select_option(architecture)
+        expect(page.locator("#unet-fields")).to_be_hidden()
+        expect(page.locator("#output_activation")).to_have_value("elup1")
+    page.locator("#network_type").select_option("unet")
+    page.reload()
+    expect(page.locator("#unet_refinement")).to_be_checked()
+    expect(page.locator("#unet_number_filters")).to_have_value("4, 8")
+    expect(page.locator("#conv_number_filters")).to_have_value("4, 3")
+    expect(page.locator("#output_activation")).to_have_value("softmax")
+    generate(page)
+    preview = page.locator("#config-text")
+    expect(preview).to_be_visible()
+    text = preview.text_content()
+    for fragment in ("--unet_kernel_size\n3\n3\n", "--conv_kernel_size\n3\n3\n",
+                     "--conv_pool_size\n0\n2\n", "--conv_batch_normalization\n", "--spatial_dropout=0.2\n"):
+        assert fragment in text
+    assert "--tokenizer" not in text
+
+    navigate(page, "Review")
+    with page.expect_download() as event:
+        page.locator('a[href^="/review/download/network/"]').click()
+    assert Path(event.value.path()).read_text(encoding="utf-8") == text
+    with page.expect_download() as event:
+        page.get_by_role("link", name="Download ZIP", exact=True).click()
+    with ZipFile(event.value.path()) as archive:
+        assert archive.read("network_1.txt").decode() == text
+
+    navigate(page, "Network")
+    page.locator("#conv_pool_size").fill("bad")
+    page.locator("#unet_refinement").uncheck()
+    generate(page)
+    expect(preview).to_be_visible()
+    assert "--conv_pool_size" not in preview.text_content()
+    assert "--conv_padding=same" in preview.text_content()
+    page.locator("#unet_refinement").check()
+    expect(page.locator("#conv_pool_size")).to_have_value("bad")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Clear Inputs", exact=True).click()
+    expect(page.locator("#network_type")).to_have_value("fully_connected")
+    page.locator("#network_type").select_option("unet")
+    expect(page.locator("#unet_number_filters")).to_have_value("")
+    expect(page.locator("#unet_refinement")).not_to_be_checked()
+
+
 def test_mae_loss_preview_and_export(page):
     navigate(page, 'Experiment')
     fill_experiment(page)

@@ -17,7 +17,7 @@ The Flask application currently provides four pages:
 
 ### Network Configuration
 
-The Network page supports Fully Connected, Convolutional Neural Network (CNN), and Recurrent Neural Network (RNN) configurations.
+The Network page supports Fully Connected, Convolutional Neural Network (CNN), Recurrent Neural Network (RNN), and U-Net configurations.
 
 Available settings include:
 
@@ -30,6 +30,7 @@ Available settings include:
 - L1 and L2 regularization
 - CNN filters, kernel sizes, pooling, padding, and activation functions
 - Simple RNN, GRU, and LSTM layers with optional Conv1D and pooling
+- 1D, 2D, and 3D U-Nets with skip connections and optional CNN refinement
 
 The interface validates required fields, supported options, numeric values, and architecture-specific constraints.
 
@@ -64,7 +65,7 @@ Hidden layers may also be empty. In that case, the generator emits `--number_hid
 
 CNN validation includes matching layer-list lengths and spatial-size checks. The supported CNN options are a subset of the options available in Zero2Neuro.
 
-See the [Fully Connected argument and preprocessing guide](docs/NETWORK_INPUTS.md), [CNN Configuration](docs/CNN_CONFIGURATION.md), and [RNN Configuration](docs/RNN_CONFIGURATION.md).
+See the [Fully Connected argument and preprocessing guide](docs/NETWORK_INPUTS.md), [CNN Configuration](docs/CNN_CONFIGURATION.md), [RNN Configuration](docs/RNN_CONFIGURATION.md), and [U-Net Configuration](docs/UNET_CONFIGURATION.md).
 
 ### Data Configuration
 

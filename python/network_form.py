@@ -8,7 +8,8 @@ from config_generator import parse_integer_list, validate_hidden_units, validate
 from config_rules import (
     ACTIVATION_CHOICES, CNN_CHOICES, CNN_LIST_MINIMUMS, CNN_OPTIONAL_LIST_DEFAULTS,
     RNN_ACTIVATIONS, RNN_CHOICES, RNN_FLAGS, RNN_FLOATS, RNN_INTEGERS, RNN_TYPES,
-    validate_cnn_arguments, validate_rnn_arguments,
+    UNET_CHOICES, UNET_LIST_MINIMUMS, UNET_OUTPUT_ACTIVATIONS, UNET_REFINEMENT_LISTS,
+    validate_cnn_arguments, validate_rnn_arguments, validate_unet_arguments,
 )
 from input_preprocessing import (
     EMBEDDING_INTEGERS, PREPROCESSING_FIELDS, TOKENIZER_SELECTS,
@@ -28,6 +29,7 @@ SELECT_FIELDS = {
             ("fully_connected", "Fully Connected"),
             ("cnn", "CNN"),
             ("rnn", "Recurrent Neural Network (RNN)"),
+            ("unet", "U-Net"),
         ),
     },
     "hidden_activation": {
@@ -54,6 +56,15 @@ SELECT_FIELDS = {
     },
     "rnn_type": {"label": "Recurrent Layer Type", "default": "", "choices": RNN_TYPES},
     "rnn_activation": {"label": "Recurrent Activation", "default": "tanh", "choices": RNN_ACTIVATIONS},
+    "unet_activation": {"label": "U-Net Activation", "default": "elu", "choices": ACTIVATION_CHOICES},
+    "unet_padding": {
+        "label": "Encoder Padding", "default": "same",
+        "choices": tuple(CNN_PADDING_LABELS.items()),
+    },
+    "skip_type": {
+        "label": "Skip Connection", "default": "concat",
+        "choices": (("concat", "Concatenate (recommended)"), ("add", "Add")),
+    },
 }
 
 INTEGER_FIELDS = {
@@ -70,6 +81,11 @@ CNN_LABELS = {
     "conv_pool_average_size": "Average-Pooling Sizes per Layer",
     "conv_strides": "Convolution Strides per Layer",
 }
+UNET_LABELS = {
+    "unet_number_filters": "U-Net Filters per Level",
+    "unet_kernel_size": "U-Net Kernel Sizes",
+    "unet_pool_size": "U-Net Pooling per Level",
+}
 
 
 def prepare_network_form(submitted=None):
@@ -85,6 +101,8 @@ def prepare_network_form(submitted=None):
     values.update({name: False for name in CHECKBOX_FIELDS})
     values.update({name: "" for name in CNN_LIST_MINIMUMS})
     values.update(conv_batch_normalization=False, spatial_dropout="")
+    values.update(dict.fromkeys(UNET_LIST_MINIMUMS, ""))
+    values.update(unet_refinement=False, inactive_output_activation="")
     values.update(dict.fromkeys(("rnn_filters", *RNN_INTEGERS, *RNN_FLOATS), ""))
     values.update(dict.fromkeys(("rnn_convolution", *RNN_FLAGS), False))
     values.update({name: "" for name in PREPROCESSING_FIELDS})
@@ -93,8 +111,15 @@ def prepare_network_form(submitted=None):
     if submitted is None:
         return values, parsed, errors
 
+    architecture = submitted.get("network_type", values["network_type"])
+    is_cnn = architecture == "cnn"
+    is_rnn = architecture == "rnn"
+    is_unet = architecture == "unet"
+    values["inactive_output_activation"] = submitted.get("inactive_output_activation", "")
     for name, label in INTEGER_FIELDS.items():
         values[name] = submitted.get(name, "")
+        if is_unet and name == "hidden_units":
+            continue
         optional = name == "hidden_units"
         if not optional and not values[name].strip():
             errors[name] = f"Enter {label.lower()} using whole numbers greater than zero (for example, 34 or 128, 128, 3)."
@@ -110,28 +135,31 @@ def prepare_network_form(submitted=None):
             if optional:
                 errors[name] += " Leave blank for zero hidden layers."
 
-    architecture = submitted.get("network_type", values["network_type"])
-    is_cnn = architecture == "cnn"
-    is_rnn = architecture == "rnn"
     values["rnn_convolution"] = "rnn_convolution" in submitted
-    convolution_active = is_cnn or (is_rnn and values["rnn_convolution"])
+    values["unet_refinement"] = "unet_refinement" in submitted
+    refinement_active = is_unet and values["unet_refinement"]
+    convolution_active = is_cnn or (is_rnn and values["rnn_convolution"]) or refinement_active
     for name, field in SELECT_FIELDS.items():
         if name in CNN_CHOICES:
             # The pinned RNN builder also applies conv_padding to its final pooling.
             values[name] = submitted.get(name, field["default"])
             if is_cnn and values[name] not in CNN_CHOICES[name]:
                 errors[name] = f"Choose a supported {field['label'].lower()} from the list."
-            elif convolution_active or (is_rnn and name == "conv_padding"):
+            elif convolution_active or ((is_rnn or is_unet) and name == "conv_padding"):
                 parsed[name] = values[name]
             continue
-        if name in RNN_CHOICES and not is_rnn:
+        if ((name in RNN_CHOICES and not is_rnn) or (name in UNET_CHOICES and not is_unet)
+                or (is_unet and name == "hidden_activation")):
             values[name] = submitted.get(name, field["default"])
             continue
         default = field["default"] if name == "network_type" else ""
-        if name in RNN_CHOICES:
+        if name in RNN_CHOICES or name in UNET_CHOICES:
             default = field["default"]
+        if is_unet and name == "output_activation":
+            default = "linear"
         values[name] = submitted.get(name, default)
-        if values[name] not in dict(field["choices"]):
+        choices = UNET_OUTPUT_ACTIVATIONS if is_unet and name == "output_activation" else dict(field["choices"])
+        if values[name] not in choices:
             errors[name] = f"Choose a supported {field['label'].lower()} from the list."
         else:
             parsed[name] = values[name]
@@ -142,14 +170,14 @@ def prepare_network_form(submitted=None):
 
     for name in PREPROCESSING_FIELDS:
         values[name] = name in submitted if name in ("tokenizer", "embedding") else submitted.get(name, "")
-    preprocessing = active_preprocessing(values)
+    preprocessing = {} if is_unet else active_preprocessing(values)
     for name in (*EMBEDDING_INTEGERS, "tokenizer_output_sequence_length"):
         if name in preprocessing:
             try:
                 preprocessing[name] = int(values[name])
             except ValueError:
                 preprocessing[name] = None
-    if values["tokenizer"]:
+    if preprocessing.get("tokenizer"):
         preprocessing["tokenizer_vocabulary"] = parse_vocabulary(values["tokenizer_vocabulary"])
         for name in TOKENIZER_SELECTS:
             preprocessing[name] = values[name] or None
@@ -176,9 +204,19 @@ def prepare_network_form(submitted=None):
         except ValueError as exc:
             errors["rnn_filters"] = str(exc)
 
+    for name in UNET_LIST_MINIMUMS:
+        values[name] = submitted.get(name, "")
+        if is_unet:
+            try:
+                parsed[name] = parse_integer_list(values[name], UNET_LABELS[name])
+            except ValueError as exc:
+                errors[name] = str(exc)
+
     for name in CNN_LIST_MINIMUMS:
         values[name] = submitted.get(name, "")
-        required = is_cnn and name not in CNN_OPTIONAL_LIST_DEFAULTS
+        if is_unet and name not in UNET_REFINEMENT_LISTS:
+            continue
+        required = (is_cnn and name not in CNN_OPTIONAL_LIST_DEFAULTS) or refinement_active
         if convolution_active and (required or values[name].strip()):
             try:
                 parsed[name] = parse_integer_list(values[name], CNN_LABELS[name])
@@ -186,7 +224,7 @@ def prepare_network_form(submitted=None):
                 errors[name] = str(exc)
     values["conv_batch_normalization"] = "conv_batch_normalization" in submitted
     values["spatial_dropout"] = submitted.get("spatial_dropout", "")
-    if is_cnn or is_rnn:
+    if is_cnn or is_rnn or is_unet:
         parsed["conv_batch_normalization"] = values["conv_batch_normalization"]
         if values["spatial_dropout"].strip():
             try:
@@ -197,6 +235,8 @@ def prepare_network_form(submitted=None):
         input_errors = validate_cnn_arguments(parsed.get("input_shape"), parsed)
     elif is_rnn:
         input_errors = validate_rnn_arguments(parsed.get("input_shape"), parsed.get("output_shape"), parsed)
+    elif is_unet:
+        input_errors = validate_unet_arguments(parsed.get("input_shape"), parsed.get("output_shape"), parsed)
     else:
         input_errors = validate_preprocessing(values["network_type"], parsed.get("input_shape"), parsed)
     for name, message in input_errors.items():

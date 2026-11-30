@@ -16,6 +16,7 @@ See docs/CNN_CONFIGURATION.md for source revisions, interface policies, and gaps
 """
 from sys import float_info
 from itertools import zip_longest
+from math import prod
 from input_preprocessing import PREPROCESSING_FIELDS, validate_preprocessing
 
 # Zero2Neuro dropout rates are optional. TensorFlow training requires 0 <= rate < 1.
@@ -88,6 +89,14 @@ RNN_REGULARIZERS = ("rnn_L1_regularization", "rnn_L2_regularization")
 RNN_FLOATS = ("rnn_dropout", *RNN_REGULARIZERS)
 RNN_FLAGS = ("rnn_unroll", "rnn_reverse_time")
 CNN_FIELDS = {*CNN_LIST_MINIMUMS, *CNN_CHOICES, "conv_batch_normalization", "spatial_dropout"}
+UNET_LIST_MINIMUMS = {"unet_number_filters": 1, "unet_kernel_size": 1, "unet_pool_size": 0}
+UNET_CHOICES = {
+    "unet_activation": ACTIVATION_VALUES,
+    "unet_padding": CNN_CHOICES["conv_padding"],
+    "skip_type": ("concat", "add"),
+}
+UNET_REFINEMENT_LISTS = ("conv_number_filters", "conv_kernel_size", "conv_pool_size")
+UNET_OUTPUT_ACTIVATIONS = tuple(value for value in ACTIVATION_VALUES if value != "elup1")
 
 
 def expand_max_pooling(values, layer_count):
@@ -109,6 +118,12 @@ def validate_convolution_fields(arguments, *, recurrent=False):
             continue
         if arguments.get(name) not in choices:
             errors[name] = f"{name} must be one of: {', '.join(choices)}."
+    errors.update(validate_spatial_regularization(arguments))
+    return errors
+
+
+def validate_spatial_regularization(arguments):
+    errors = {}
     if type(arguments.get("conv_batch_normalization", False)) is not bool:
         errors["conv_batch_normalization"] = "conv_batch_normalization must be a boolean flag."
     for message in validate_config_values({"spatial_dropout": arguments.get("spatial_dropout")}, DROPOUT_RULES):
@@ -157,6 +172,7 @@ def validate_cnn_arguments(input_shape, arguments):
     Omitted strides are 1 and omitted average pooling is skipped upstream.
     """
     errors = validate_preprocessing("cnn", input_shape, arguments)
+    spatial = None
     if arguments.get("tokenizer"):
         spatial = [arguments.get("tokenizer_output_sequence_length")]
     elif (not isinstance(input_shape, list) or len(input_shape) not in (2, 3, 4)
@@ -167,7 +183,13 @@ def validate_cnn_arguments(input_shape, arguments):
         )
     else:
         spatial = input_shape[:-1]
-    errors.update(validate_convolution_fields(arguments))
+    _, errors = validate_cnn_stack(spatial, arguments, errors)
+    return errors
+
+
+def validate_cnn_stack(spatial, arguments, errors=None):
+    """Validate matched CNN lists and return the resulting spatial dimensions."""
+    errors = (errors or {}) | validate_convolution_fields(arguments)
 
     if "conv_number_filters" not in errors:
         layer_count = len(arguments["conv_number_filters"])
@@ -183,7 +205,7 @@ def validate_cnn_arguments(input_shape, arguments):
                     f"Enter {layer_count} values to match the filter list."
                 )
     if errors:
-        return errors
+        return spatial, errors
 
     optional_lists = {
         name: arguments.get(name) or [default] * layer_count
@@ -192,7 +214,93 @@ def validate_cnn_arguments(input_shape, arguments):
     max_pools = expand_max_pooling(arguments["conv_pool_size"], layer_count)
     modules = zip(arguments["conv_kernel_size"], optional_lists["conv_pool_average_size"],
                   max_pools, optional_lists["conv_strides"], strict=True)
-    _, errors = validate_spatial_stack(spatial, modules, arguments["conv_padding"])
+    return validate_spatial_stack(spatial, modules, arguments["conv_padding"])
+
+
+def expand_kernel_size(kernels, filters):
+    """Expand a uniform U-Net kernel size to the list the upstream parser needs."""
+    if type(kernels) is int:
+        kernels = [kernels]
+    if isinstance(kernels, list) and len(kernels) == 1 and isinstance(filters, list) and filters:
+        return kernels * len(filters)
+    return kernels
+
+
+def unet_refinement_arguments(arguments):
+    """Return the options the U-Net builder passes to its optional CNN stack."""
+    refinement = {name: arguments.get(name) for name in (*UNET_REFINEMENT_LISTS, *CNN_CHOICES)}
+    refinement["conv_kernel_size"] = expand_kernel_size(refinement["conv_kernel_size"], refinement["conv_number_filters"])
+    return refinement
+
+
+def validate_unet_arguments(input_shape, output_shape, arguments):
+    """Follow the pinned encoder, skips, decoder, and optional refinement."""
+    errors = validate_spatial_regularization(arguments)
+    if (not isinstance(input_shape, list) or len(input_shape) not in (2, 3, 4)
+            or any(type(dimension) is not int or dimension < 1 for dimension in input_shape)):
+        errors["input_shape"] = "Enter 1, 2, or 3 positive spatial dimensions followed by the input channels."
+
+    filters = arguments.get("unet_number_filters")
+    kernels = expand_kernel_size(arguments.get("unet_kernel_size"), filters)
+    pools = arguments.get("unet_pool_size")
+    level_lists = {"unet_number_filters": filters, "unet_kernel_size": kernels, "unet_pool_size": pools}
+    for name, minimum in UNET_LIST_MINIMUMS.items():
+        values = level_lists[name]
+        if not isinstance(values, list) or not values or any(type(value) is not int or value < minimum for value in values):
+            errors[name] = f"{name} must contain whole numbers of at least {minimum}."
+        elif name != "unet_number_filters" and isinstance(filters, list) and len(values) != len(filters):
+            errors[name] = f"Enter {len(filters)} values for {name} to match the number of U-Net filter levels."
+
+    for name, choices in {**UNET_CHOICES, "conv_padding": CNN_CHOICES["conv_padding"]}.items():
+        if arguments.get(name) not in choices:
+            errors[name] = f"{name} must be one of: {', '.join(choices)}."
+    activation = arguments.get("output_activation")
+    if activation is not None and activation not in UNET_OUTPUT_ACTIVATIONS:
+        errors["output_activation"] = "Choose a supported U-Net output activation. ELU+1 is available inside the U-Net."
+    if errors:
+        return errors
+
+    spatial = input_shape[:-1]
+    encoder_same = arguments["unet_padding"] == "same"
+    decoder_same = arguments["conv_padding"] == "same"
+    downsampling = prod(pool for pool in pools if pool > 1)
+    if any(dimension % downsampling for dimension in spatial):
+        return {"input_shape": f"Each spatial dimension must be divisible by the total downsampling factor ({downsampling})."}
+
+    levels = list(zip(filters, kernels, pools, strict=True))
+    skips = {}
+    for level, (channels, kernel, pool) in enumerate(levels, start=1):
+        spatial = spatial_after_window(spatial, kernel, 1, encoder_same)
+        if min(spatial) < 1:
+            return {"unet_kernel_size": f"Encoder level {level} leaves no spatial cells. Use a smaller kernel or same padding."}
+        if pool > 1:
+            skips[level] = [*spatial, channels]
+            spatial = spatial_after_window(spatial, pool, pool, encoder_same)
+            if min(spatial) < 1:
+                return {"unet_pool_size": f"Pooling leaves no spatial cells at encoder level {level}."}
+
+    for level, (filters_at_level, kernel, pool) in reversed(list(enumerate(levels, start=1))):
+        if level in skips:
+            spatial = [dimension * pool for dimension in spatial]
+            skip = skips[level]
+            if arguments["skip_type"] == "add":
+                decoder = [*spatial, channels]
+                if any(a != b and a != 1 and b != 1 for a, b in zip(decoder, skip, strict=True)):
+                    return {"skip_type": f"Add cannot combine shapes {decoder} and {skip} at level {level}. Use matching dimensions or try concat with matching spatial sizes."}
+                spatial = [max(a, b) for a, b in zip(spatial, skip[:-1], strict=True)]
+            elif spatial != skip[:-1]:
+                return {"unet_pool_size": f"Skip at level {level} needs matching spatial sizes. The decoder has {spatial} and the encoder has {skip[:-1]}. Check pooling and both padding settings."}
+        spatial = spatial_after_window(spatial, kernel, 1, decoder_same)
+        if min(spatial) < 1:
+            return {"unet_kernel_size": f"Decoder level {level} leaves no spatial cells. Use a smaller kernel or same decoder padding."}
+        channels = filters_at_level
+
+    if any(arguments.get(name) is not None for name in UNET_REFINEMENT_LISTS):
+        spatial, errors = validate_cnn_stack(spatial, unet_refinement_arguments(arguments))
+        if errors:
+            return errors
+    if isinstance(output_shape, list) and len(output_shape) > 1 and output_shape[:-1] != spatial:
+        errors["output_shape"] = f"This U-Net produces spatial dimensions {spatial}. Enter those dimensions followed by the channel count, or enter the channel count alone."
     return errors
 
 
@@ -273,6 +381,10 @@ def validate_rnn_arguments(input_shape, output_shape, arguments):
 REGULARIZATION_RULES = {
     "minimum": dict.fromkeys(("L1_regularization", "L2_regularization", *RNN_REGULARIZERS), 0.0),
 }
+JOINT_REGULARIZATION_ERROR = (
+    "L1 and L2 regularization cannot be supplied together with the installed "
+    "Zero2Neuro/Keras version. Leave one field blank; zero still counts as supplied."
+)
 
 _COMMON_REQUIRED = {"network_type", "input_shape", "output_shape"}
 _COMMON_OPTIONAL = {
@@ -300,6 +412,14 @@ NETWORK_ARCHITECTURES = {
         "required": _COMMON_REQUIRED | {"rnn_type"},
         "optional": (_COMMON_OPTIONAL - {"dropout_input", "batch_normalization_input"}) | CNN_FIELDS | {
             "rnn_filters", "rnn_activation", *RNN_INTEGERS, *RNN_FLOATS, *RNN_FLAGS,
+        },
+    },
+    "unet": {
+        "required": _COMMON_REQUIRED | set(UNET_LIST_MINIMUMS),
+        "optional": {
+            *UNET_CHOICES, *UNET_REFINEMENT_LISTS, *CNN_CHOICES,
+            "output_activation", "L1_regularization", "L2_regularization",
+            "conv_batch_normalization", "spatial_dropout",
         },
     },
 }

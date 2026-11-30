@@ -1,0 +1,49 @@
+<section class="config-section" id="unet-fields"{% if not is_unet %} hidden{% endif %}>
+    <div class="section-heading">
+        <div>
+            <h2>U-Net Settings</h2>
+            <p>The encoder builds features at each level. The decoder restores spatial detail and can combine its features with the encoder through skip connections.</p>
+        </div>
+    </div>
+    {% for name, label, placeholder, help in (
+        ("unet_number_filters", "U-Net Filters per Level", "e.g. 8, 16, 32", "Enter a positive filter count for each level, from the input toward the deepest level. A filter learns one feature channel."),
+        ("unet_kernel_size", "U-Net Kernel Sizes", "e.g. 3 or 3, 3, 1", "Each size defines the width of a convolution along every spatial axis in both encoder and decoder. Enter one size for every level or a single size to reuse across levels."),
+        ("unet_pool_size", "U-Net Pooling per Level", "e.g. 2, 2, 0", "Enter one whole number per level. Zero or one skips downsampling and the skip connection at that level. A larger value downsamples the encoder, then upsamples the decoder by the same factor.")
+    ) %}
+    <div class="form-group">
+        <div class="label-row">
+            <label for="{{ name }}">{{ label }}</label>
+            <button type="button" class="info-button" aria-label="About {{ label | lower }}">i<span class="tooltip">{{ help }}</span></button>
+        </div>
+        <input type="text" id="{{ name }}" name="{{ name }}" placeholder="{{ placeholder }}" value="{{ values[name] }}" {{ error_attributes(name, errors) }}>
+        {{ field_error(name, errors) }}
+    </div>
+    {% endfor %}
+    {% for name, help in (
+        ("unet_activation", "Transforms the features in the encoder and decoder. ELU is the upstream default."),
+        ("unet_padding", "Same preserves spatial dimensions through encoder convolutions. Valid uses only complete windows. Encoder pooling also uses this padding. For typical skip connections, choose Same for both encoder and decoder."),
+        ("skip_type", "Concatenate joins encoder and decoder channels and requires matching spatial sizes. Add combines values element by element and requires matching dimensions or a size of one for broadcasting.")
+    ) %}
+    <div class="form-group">
+        <div class="label-row">
+            <label for="{{ name }}">{{ select_fields[name].label }}</label>
+            <button type="button" class="info-button" aria-label="About {{ select_fields[name].label | lower }}">i<span class="tooltip">{{ help }}</span></button>
+        </div>
+        <select id="{{ name }}" name="{{ name }}" {{ error_attributes(name, errors) }}>
+            {% if values[name] not in dict(select_fields[name].choices) %}<option value="" selected disabled>Choose an option</option>{% endif %}
+            {% for value, label in select_fields[name].choices %}
+            <option value="{{ value }}"{% if values[name] == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        {{ field_error(name, errors) }}
+    </div>
+    {% endfor %}
+    <div class="form-group checkbox-group">
+        <div class="checkbox-row">
+            <input type="checkbox" id="unet_refinement" name="unet_refinement"{% if values.unet_refinement %} checked{% endif %}
+                   aria-controls="convolution-lists convolution-activation-setting">
+            <label for="unet_refinement">Add a CNN Refinement Stack</label>
+            <button type="button" class="info-button" aria-label="About CNN refinement">i<span class="tooltip">Apply additional convolution and max pooling after the decoder and before the output layer. Refinement uses the decoder padding.</span></button>
+        </div>
+    </div>
+</section>

@@ -19,6 +19,12 @@ function page(initialType, includeResult = true) {
         "reverse-time-setting", "input-normalization-setting", "input-dropout-setting",
         "cnn-settings-title", "cnn-lists-help", "rnn-modules-title", "rnn-lists-help",
         "convolution-lists", "convolution-activation-setting", "convolution-padding-setting",
+        "unet_refinement", "output_activation", "inactive_output_activation",
+        "input-preprocessing-settings", "unet-fields", "unet-decoder-title", "unet-refinement-help",
+        "unet-padding-label", "unet-decoder-help", "unet-regularization-title", "unet-regularization-help",
+        "unet-input-help", "unet-output-help", "batch-normalization-setting", "convolution-average-setting",
+        "convolution-strides-setting", "conv-padding-label", "dense-settings-title", "dense-settings-help",
+        "dense-units-setting", "dense-activation-setting", "dense-dropout-setting",
     ].map(id => [id, { hidden: false, disabled: false, required: false }]));
     elements.network_type.value = initialType;
     elements.input_shape.value = "34";
@@ -28,6 +34,10 @@ function page(initialType, includeResult = true) {
     elements.conv_pool_size.value = "0, 2";
     elements.conv_padding.value = "same";
     elements.conv_activation.value = "relu";
+    const eluOption = {};
+    elements.output_activation.querySelector = () => eluOption;
+    elements.output_activation.value = initialType === "unet" ? "linear" : "elup1";
+    elements.inactive_output_activation.value = "";
     // Child controls retain their values when their fieldset is hidden/disabled.
     const hiddenUnits = { value: "64, 32" };
     const normalization = { checked: true };
@@ -42,7 +52,7 @@ function page(initialType, includeResult = true) {
         assert.equal(event, "input");
         changes.pool = callback;
     };
-    for (const id of ["network_type", "embedding", "tokenizer", "rnn_convolution"]) {
+    for (const id of ["network_type", "embedding", "tokenizer", "rnn_convolution", "unet_refinement"]) {
         elements[id].checked = false;
         elements[id].addEventListener = (event, callback) => {
             assert.equal(event, "change");
@@ -50,7 +60,7 @@ function page(initialType, includeResult = true) {
         };
     }
     vm.runInNewContext(script, { document: { getElementById: id => elements[id] ?? null } });
-    return { elements, hiddenUnits, normalization, pool(value) {
+    return { elements, eluOption, hiddenUnits, normalization, pool(value) {
         elements.rnn_pool_average_last.value = value;
         changes.pool();
     }, toggle(id, checked) {
@@ -61,6 +71,32 @@ function page(initialType, includeResult = true) {
         changes.network_type();
     } };
 }
+
+test("U-Net preserves per-mode activation, refinement and hidden preprocessing drafts", () => {
+    const { elements, eluOption, select, toggle } = page("fully_connected");
+    toggle("tokenizer", true);
+    select("unet");
+    assert.equal(elements["unet-fields"].hidden, false);
+    assert.equal(elements["input-preprocessing-settings"].hidden, true);
+    assert.equal(elements["dense-units-setting"].hidden, true);
+    assert.equal(elements["convolution-padding-setting"].hidden, false);
+    assert.equal(elements["convolution-lists"].hidden, true);
+    assert.equal(elements.output_activation.value, "linear");
+    assert.equal(eluOption.disabled, true);
+    elements.output_activation.value = "softmax";
+    toggle("unet_refinement", true);
+    assert.equal(elements["convolution-lists"].hidden, false);
+    assert.equal(elements["convolution-strides-setting"].hidden, true);
+    assert.equal(elements["convolution-average-setting"].hidden, true);
+    select("rnn");
+    assert.equal(elements.output_activation.value, "elup1");
+    assert.equal(eluOption.disabled, false);
+    assert.equal(elements.tokenizer.checked, true);
+    assert.equal(elements["unet-fields"].hidden, true);
+    select("unet");
+    assert.equal(elements.output_activation.value, "softmax");
+    assert.equal(elements["convolution-lists"].hidden, false);
+});
 
 test("RNN switches module visibility and shares padding with final pooling", () => {
     const { elements, pool, select, toggle } = page("rnn");
