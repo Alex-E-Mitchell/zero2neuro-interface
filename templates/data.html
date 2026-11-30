@@ -433,14 +433,14 @@
         </form>
 
         {% if error %}
-        <div class="error-message">
+        <div class="error-message" id="form-errors" role="alert" tabindex="-1">
             <span class="message-icon">!</span>
             <span>{{ error }}</span>
         </div>
         {% endif %}
 
         {% if config %}
-        <div class="config-output">
+        <div class="config-output" id="generated-config">
             <div class="config-header">
                 <div>
                     <div class="output-kicker">GENERATED FILE</div>
@@ -554,6 +554,23 @@
             document.getElementById(id).addEventListener("change", syncDataForm);
         });
         syncDataForm();
+
+        {% if request.method == 'POST' and (config or error) %}
+        window.addEventListener("load", () => {
+            if (performance.getEntriesByType("navigation")[0]?.type !== "navigate") return;
+
+            const errorSummary = document.getElementById("form-errors");
+            const target = errorSummary || document.getElementById("generated-config");
+            const navigation = document.querySelector(".page-navigation");
+            const { position, top } = getComputedStyle(navigation);
+            const offset = position === "fixed" || position === "sticky"
+                ? navigation.offsetHeight + (parseFloat(top) || 0) : 0;
+
+            target.style.scrollMarginTop = `${offset + 16}px`;
+            if (errorSummary) errorSummary.focus({ preventScroll: true });
+            target.scrollIntoView({ block: "start", behavior: "instant" });
+        }, { once: true });
+        {% endif %}
 
         function copyConfig() {
             const configText = document.getElementById("config-text").innerText;

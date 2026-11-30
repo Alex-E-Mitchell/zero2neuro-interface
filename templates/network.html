@@ -2,8 +2,11 @@
 {% from "form_feedback.html" import error_attributes, field_error, error_summary %}
 {% block title %}Network Configuration | Zero2Neuro{% endblock %}
 {% block heading %}Network Configuration{% endblock %}
-{% block description %}Configure a Fully Connected network or CNN using beginner-friendly settings. Select or hover over the info icons for an explanation of each field.{% endblock %}
+{% block description %}Configure a Fully Connected network, CNN, RNN, or U-Net. Select or hover over the info icons for help with each field.{% endblock %}
 {% block content %}
+        {% set is_rnn = selected_network_type == 'rnn' %}
+        {% set is_unet = selected_network_type == 'unet' %}
+        {% set show_convolution = selected_network_type == 'cnn' or (is_rnn and values.rnn_convolution) or (is_unet and values.unet_refinement) %}
         {{ error_summary(errors, error) }}
         <form method="POST" novalidate data-draft-key="network">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -29,12 +32,6 @@
                     {{ field_error("network_type", errors) }}
                 </div>
             </section>
-            <section class="config-section" id="cnn-status" role="status"{% if selected_network_type != 'cnn' %} hidden{% endif %}>
-                <h2>CNN Configuration</h2>
-                <p>Configure convolution layers followed by global max pooling and optional dense layers.
-                    Use matching list lengths: each position describes one convolution layer.</p>
-                <p>Input Dropout and Input Batch Normalization currently have no effect in Zero2Neuro's CNN builder.</p>
-            </section>
 
             <section class="config-section">
                 <div class="section-heading">
@@ -53,27 +50,100 @@
                             i
                             <span class="tooltip">
                                 Dimensions of each input example.
-                                <span id="fc-input-help"{% if selected_network_type != 'fully_connected' %} hidden{% endif %}>For Fully Connected networks, enter exactly one positive integer, such as 34.</span>
-                                <span id="cnn-input-help"{% if selected_network_type != 'cnn' %} hidden{% endif %}>For CNNs, include spatial dimensions followed by channels: 100, 2 for a sequence with two features, or 128, 128, 3 for an RGB image. Do not include the batch size.</span>
+                                <span id="fc-input-help"{% if selected_network_type != 'fully_connected' or values.tokenizer %} hidden{% endif %}>For Fully Connected networks, enter exactly one positive integer, such as 34. For embedded integer inputs, this is the sequence length.</span>
+                                <span id="token-input-help"{% if is_unet or not values.tokenizer %} hidden{% endif %}>For tokenized text, enter 1 for one string per example.</span>
+                                <span id="cnn-input-help"{% if selected_network_type != 'cnn' or values.tokenizer %} hidden{% endif %}>For numeric CNNs, include spatial dimensions followed by channels: 100, 2 for a sequence with two features, or 128, 128, 3 for an RGB image. Do not include the batch size.</span>
+                                <span id="rnn-input-help"{% if not is_rnn or values.tokenizer %} hidden{% endif %}>For numeric RNNs, enter time steps and features per step, such as 20, 3. For embedded integer inputs, enter only the sequence length.</span>
+                                <span id="unet-input-help"{% if not is_unet %} hidden{% endif %}>For U-Net, enter one to three spatial dimensions followed by the number of channels, such as 64, 64, 3. Do not include the batch size.</span>
                             </span>
                         </button>
                     </div>
 
-                        <input type="text" id="input_shape" name="input_shape" placeholder="{{ 'e.g. 128, 128, 3' if selected_network_type == 'cnn' else 'e.g. 34' }}" value="{{ values.input_shape }}" required {{ error_attributes("input_shape", errors) }}>
+                    <input type="text" id="input_shape" name="input_shape" placeholder="{{ 'e.g. 128, 128, 3' if selected_network_type == 'cnn' else 'e.g. 64, 64, 3' if is_unet else 'e.g. 34' }}" value="{{ values.input_shape }}" required {{ error_attributes("input_shape", errors) }}>
                     {{ field_error("input_shape", errors) }}
+                </div>
+
+                <div class="form-group checkbox-group" id="batch-normalization-setting"{% if is_unet %} hidden{% endif %}>
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="batch_normalization" name="batch_normalization"{% if values.batch_normalization %} checked{% endif %}>
+
+                        <label for="batch_normalization">Batch Normalization</label>
+
+                        <button type="button" class="info-button" aria-label="About batch normalization">
+                            i
+                            <span class="tooltip">
+                                Normalize values between hidden layers to help stabilize network training.
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group checkbox-group" id="input-normalization-setting"{% if is_rnn or is_unet %} hidden{% endif %}>
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="batch_normalization_input" name="batch_normalization_input"{% if values.batch_normalization_input %} checked{% endif %}>
+
+                        <label for="batch_normalization_input">Input Batch Normalization</label>
+
+                        <button type="button" class="info-button" aria-label="About input batch normalization">
+                            i
+                            <span class="tooltip">
+                                Normalize Fully Connected input features after any embedding. Zero2Neuro's CNN builder ignores this setting.
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group" id="input-dropout-setting"{% if is_rnn or is_unet %} hidden{% endif %}>
+                    <div class="label-row">
+                        <label for="dropout_input">Input Dropout Rate (optional)</label>
+                        <button type="button" class="info-button" aria-label="About input dropout">
+                            i
+                            <span class="tooltip">
+                                Fraction of input features temporarily turned off before the hidden layers during training.
+                                For example, 0.2 means 20%. Enter a value greater than or equal to 0 and less than 1; 0 turns input dropout off.
+                                Leave blank to use Zero2Neuro's default (no input dropout).
+                                Zero2Neuro's CNN builder ignores this setting.
+                            </span>
+                        </button>
+                    </div>
+                    <input type="number" id="dropout_input" name="dropout_input" min="0" max="0.9999999999999999" step="any"
+                           placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout_input', '') }}" {{ error_attributes("dropout_input", errors) }}>
+                    {{ field_error("dropout_input", errors) }}
+                </div>
+                <div class="form-group" id="input-preprocessing-settings"{% if is_unet %} hidden{% endif %}>
+                    {% include "network_preprocessing.html" %}
+                </div>
+                <div class="form-group checkbox-group" id="reverse-time-setting"{% if not is_rnn %} hidden{% endif %}>
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="rnn_reverse_time" name="rnn_reverse_time"{% if values.rnn_reverse_time %} checked{% endif %}>
+                        <label for="rnn_reverse_time">Reverse Time Steps</label>
+                        <button type="button" class="info-button" aria-label="About reversing time steps">i<span class="tooltip">Reverse the order of the time steps after any tokenization and embedding, before the model processes the sequence.</span></button>
+                    </div>
+                    <p>The pinned RNN builder ignores Input Dropout and Input Batch Normalization.</p>
                 </div>
             </section>
 
-            {# Hidden CNN values are retained on FC POSTs and ignored by its generator. #}
-            <section class="config-section" id="cnn-fields"{% if selected_network_type != 'cnn' %} hidden{% endif %}>
+            {% include "network_recurrent.html" %}
+            {% include "network_unet.html" %}
+            {# Keep the shared controls in the form so switching architectures preserves the draft. #}
+            <section class="config-section" id="cnn-fields"{% if selected_network_type not in ('cnn', 'rnn', 'unet') %} hidden{% endif %}>
                 <div class="section-heading">
                     <div>
-                        <h2>CNN Convolution Layers</h2>
+                        <h2 id="cnn-settings-title"{% if is_rnn or is_unet %} hidden{% endif %}>CNN Convolution Layers</h2>
+                        <p id="cnn-lists-help"{% if is_rnn or is_unet %} hidden{% endif %}>Convolution layers are followed by global max pooling and optional dense layers.
+                            Each list position describes one convolution layer. All supplied lists must describe the same number of layers.
+                            For two layers, try filters 8, 16 with kernel sizes 3, 3 and max-pooling sizes 0, 2.</p>
+                        <h2 id="rnn-modules-title"{% if not is_rnn %} hidden{% endif %}>Recurrent Module Settings</h2>
+                        <h2 id="unet-decoder-title"{% if not is_unet %} hidden{% endif %}>U-Net Decoder and Refinement</h2>
                     </div>
                 </div>
-                <p>Each position in the lists describes the same layer. For two layers, try filters 8, 16;
-                    kernel sizes 3, 3; and max-pooling sizes 0, 2. All three lists must be non-empty and have the same number of layers.</p>
 
+                <div class="form-group" id="convolution-lists"{% if not show_convolution %} hidden{% endif %}>
+                <div id="unet-refinement-help"{% if not is_unet %} hidden{% endif %}>
+                    <h3>Additional CNN Stack</h3>
+                    <p>Enter one filter and max-pooling size per layer. Enter a single kernel size to use across all refinement layers, or list one per layer.</p>
+                </div>
+                <p id="rnn-lists-help"{% if not is_rnn %} hidden{% endif %}>Lists start at the first module. Match kernels and any supplied strides to the convolution filter count. Pooling lists may be shorter or longer than the recurrent and convolution lists.</p>
                 <div class="form-group">
                     <div class="label-row">
                         <label for="conv_number_filters">Filters per Layer</label>
@@ -83,7 +153,7 @@
                         </button>
                     </div>
                     <input type="text" id="conv_number_filters" name="conv_number_filters" placeholder="e.g. 8, 16"
-                           value="{{ values.conv_number_filters }}" {{ error_attributes("conv_number_filters", errors) }}>
+                           value="{{ values.conv_number_filters }}"{% if selected_network_type == 'cnn' or (is_unet and values.unet_refinement) %} required{% endif %} {{ error_attributes("conv_number_filters", errors) }}>
                     {{ field_error("conv_number_filters", errors) }}
                 </div>
 
@@ -96,7 +166,7 @@
                         </button>
                     </div>
                     <input type="text" id="conv_kernel_size" name="conv_kernel_size" placeholder="e.g. 3, 3"
-                           value="{{ values.conv_kernel_size }}" {{ error_attributes("conv_kernel_size", errors) }}>
+                           value="{{ values.conv_kernel_size }}"{% if show_convolution and (not is_rnn or values.conv_number_filters.strip()) %} required{% endif %} {{ error_attributes("conv_kernel_size", errors) }}>
                     {{ field_error("conv_kernel_size", errors) }}
                 </div>
 
@@ -105,17 +175,44 @@
                         <label for="conv_pool_size">Max-Pooling Sizes per Layer</label>
                         <button type="button" class="info-button" aria-label="About convolution max pooling">
                             i
-                            <span class="tooltip">Pooling reduces spatial size by keeping the largest nearby values. Enter one integer per layer, such as 0, 2: 0 skips pooling, while 2 uses a 2 by 2 region for images. Pooling happens after convolution.</span>
+                            <span class="tooltip">Keep the largest nearby values after recurrent and convolution operations. Enter sizes in layer order, such as 0, 2. A value of 0 skips pooling at that layer. A value of 1 also skips pooling. In a CNN or U-Net refinement stack, a single 0 expands to cover every layer.</span>
                         </button>
                     </div>
                     <input type="text" id="conv_pool_size" name="conv_pool_size" placeholder="e.g. 0, 2"
-                           value="{{ values.conv_pool_size }}" {{ error_attributes("conv_pool_size", errors) }}>
+                           value="{{ values.conv_pool_size }}"{% if selected_network_type == 'cnn' or (is_unet and values.unet_refinement) %} required{% endif %} {{ error_attributes("conv_pool_size", errors) }}>
                     {{ field_error("conv_pool_size", errors) }}
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" id="convolution-average-setting"{% if is_unet %} hidden{% endif %}>
                     <div class="label-row">
-                        <label for="conv_padding">Convolution Padding</label>
+                        <label for="conv_pool_average_size">Average-Pooling Sizes per Layer (optional)</label>
+                        <button type="button" class="info-button" aria-label="About average pooling">
+                            i
+                            <span class="tooltip">Average nearby values before recurrent and convolution operations. Enter non-negative sizes in layer order. A 0 or 1 skips pooling in that layer. Leave blank to skip average pooling throughout.</span>
+                        </button>
+                    </div>
+                    <input type="text" id="conv_pool_average_size" name="conv_pool_average_size" placeholder="e.g. 2, 0"
+                           value="{{ values.conv_pool_average_size }}" {{ error_attributes("conv_pool_average_size", errors) }}>
+                    {{ field_error("conv_pool_average_size", errors) }}
+                </div>
+
+                <div class="form-group" id="convolution-strides-setting"{% if is_unet %} hidden{% endif %}>
+                    <div class="label-row">
+                        <label for="conv_strides">Convolution Strides per Layer (optional)</label>
+                        <button type="button" class="info-button" aria-label="About convolution strides">
+                            i
+                            <span class="tooltip">How many cells the kernel moves at a time along each spatial axis. Enter one positive integer per layer. Leave blank to use a stride of 1 throughout.</span>
+                        </button>
+                    </div>
+                    <input type="text" id="conv_strides" name="conv_strides" placeholder="e.g. 1, 2"
+                           value="{{ values.conv_strides }}" {{ error_attributes("conv_strides", errors) }}>
+                    {{ field_error("conv_strides", errors) }}
+                </div>
+                </div>
+
+                <div class="form-group" id="convolution-padding-setting"{% if not (is_unet or show_convolution or (is_rnn and values.rnn_pool_average_last.strip())) %} hidden{% endif %}>
+                    <div class="label-row">
+                        <label for="conv_padding"><span id="conv-padding-label"{% if is_unet %} hidden{% endif %}>Convolution Padding</span><span id="unet-padding-label"{% if not is_unet %} hidden{% endif %}>Decoder and Refinement Padding</span></label>
                         <button type="button" class="info-button" aria-label="About convolution padding">
                             i
                             <span class="tooltip">Valid adds no border and usually reduces spatial size. Same adds border zeros to preserve spatial size when convolution stride is 1. This setting also applies to pooling; pooling can still reduce size.</span>
@@ -127,15 +224,16 @@
                         <option value="{{ value }}"{% if values.conv_padding == value %} selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
+                    <p id="unet-decoder-help"{% if not is_unet %} hidden{% endif %}>Choose Same for typical U-Nets with matching encoder and decoder resolution. This setting also applies when the refinement stack is off.</p>
                     {{ field_error("conv_padding", errors) }}
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" id="convolution-activation-setting"{% if not show_convolution %} hidden{% endif %}>
                     <div class="label-row">
                         <label for="conv_activation">Convolution Activation</label>
                         <button type="button" class="info-button" aria-label="About convolution activation">
                             i
-                            <span class="tooltip">Rule applied to the patterns learned by every convolution layer. ELU is Zero2Neuro's default. These are suggested beginner choices.</span>
+                            <span class="tooltip">Rule applied to the patterns learned by every convolution layer. ELU is Zero2Neuro's default.</span>
                         </button>
                     </div>
                     <select id="conv_activation" name="conv_activation" {{ error_attributes("conv_activation", errors) }}>
@@ -146,18 +244,46 @@
                     </select>
                     {{ field_error("conv_activation", errors) }}
                 </div>
+
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="spatial_dropout">Spatial Dropout Rate (optional)</label>
+                        <button type="button" class="info-button" aria-label="About spatial dropout">
+                            i
+                            <span class="tooltip">Randomly drops feature channels during training. In U-Net this applies to the encoder, decoder, and any refinement. In RNNs, the rate also applies to inputs of recurrent layers. Enter a rate from 0 inclusive to 1 exclusive. Blank or 0 skips dropout.</span>
+                        </button>
+                    </div>
+                    <input type="number" id="spatial_dropout" name="spatial_dropout" min="0" max="0.9999999999999999"
+                           step="any" placeholder="e.g. 0.1 (10%)"
+                           value="{{ values.spatial_dropout }}" {{ error_attributes("spatial_dropout", errors) }}>
+                    {{ field_error("spatial_dropout", errors) }}
+                </div>
+
+                <div class="form-group checkbox-group">
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="conv_batch_normalization" name="conv_batch_normalization"{% if values.conv_batch_normalization %} checked{% endif %} {{ error_attributes("conv_batch_normalization", errors) }}>
+                        <label for="conv_batch_normalization">Convolution Batch Normalization</label>
+                        <button type="button" class="info-button" aria-label="About convolution batch normalization">
+                            i
+                            <span class="tooltip">Normalize feature channels after spatial dropout. This covers the U-Net encoder, decoder, and refinement. In an RNN it applies to each sequence module, including recurrent-only and pooling-only modules.</span>
+                        </button>
+                    </div>
+                    {{ field_error("conv_batch_normalization", errors) }}
+                </div>
             </section>
 
-            <fieldset class="config-section" id="fully-connected-fields"{% if selected_network_type not in ('fully_connected', 'cnn') %} hidden disabled{% endif %}>
+            <fieldset class="config-section" id="fully-connected-fields"{% if selected_network_type not in ('fully_connected', 'cnn', 'rnn', 'unet') %} hidden disabled{% endif %}>
                 <div class="section-heading">
                     <span class="section-number">02</span>
                     <div>
-                        <h2>Fully Connected Settings</h2>
-                        <p>Choose dense layers and their settings. In a CNN, these follow global max pooling.</p>
+                        <h2 id="dense-settings-title"{% if is_unet %} hidden{% endif %}>Fully Connected Settings</h2>
+                        <p id="dense-settings-help"{% if is_unet %} hidden{% endif %}>Choose dense layers and their settings. For an RNN, these layers follow the recurrent stack.</p>
+                        <h2 id="unet-regularization-title"{% if not is_unet %} hidden{% endif %}>U-Net Regularization</h2>
+                        <p id="unet-regularization-help"{% if not is_unet %} hidden{% endif %}>The upstream builder applies these penalties to encoder and decoder kernels.</p>
                     </div>
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" id="dense-units-setting"{% if is_unet %} hidden{% endif %}>
                     <div class="label-row">
                         <label for="hidden_units">Hidden Layer Sizes</label>
 
@@ -173,7 +299,7 @@
                     {{ field_error("hidden_units", errors) }}
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" id="dense-activation-setting"{% if is_unet %} hidden{% endif %}>
                     <div class="label-row">
                         <label for="hidden_activation">Hidden Activation</label>
 
@@ -196,7 +322,7 @@
                     {{ field_error("hidden_activation", errors) }}
                 </div>
 
-                <div class="form-group">
+                <div class="form-group" id="dense-dropout-setting"{% if is_unet %} hidden{% endif %}>
                     <div class="label-row">
                         <label for="dropout">Dropout Rate (optional)</label>
                         <button type="button" class="info-button" aria-label="About dropout">
@@ -209,23 +335,8 @@
                         </button>
                     </div>
                     <input type="number" id="dropout" name="dropout" min="0" max="0.9999999999999999" step="any"
-                           placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout', '') }}">
-                </div>
-
-                <div class="form-group">
-                    <div class="label-row">
-                        <label for="dropout_input">Input Dropout Rate (optional)</label>
-                        <button type="button" class="info-button" aria-label="About input dropout">
-                            i
-                            <span class="tooltip">
-                                Fraction of input features temporarily turned off before the hidden layers during training.
-                                For example, 0.2 means 20%. Enter a value greater than or equal to 0 and less than 1; 0 turns input dropout off.
-                                Leave blank to use Zero2Neuro's default (no input dropout).
-                            </span>
-                        </button>
-                    </div>
-                    <input type="number" id="dropout_input" name="dropout_input" min="0" max="0.9999999999999999" step="any"
-                           placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout_input', '') }}">
+                           placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout', '') }}" {{ error_attributes("dropout", errors) }}>
+                    {{ field_error("dropout", errors) }}
                 </div>
 
                 <div class="form-group">
@@ -234,15 +345,16 @@
                         <button type="button" class="info-button" aria-label="About L1 regularization">
                             i
                             <span class="tooltip">
-                                Adds a penalty for large weights in hidden and output layers, encouraging some weights to become zero.
+                                Penalizes the absolute size of weights, encouraging some weights to become zero.
                                 Enter a non-negative strength, such as 0.001. Larger values mean a stronger penalty.
                                 Enter 0 for no L1 penalty, or leave blank to use Zero2Neuro's default (no L1 regularization).
-                                Use L1 or L2, not both, with the installed Zero2Neuro/Keras version; leave the other field blank.
+                                Choose one regularizer and leave the other field blank.
                             </span>
                         </button>
                     </div>
                     <input type="number" id="L1_regularization" name="L1_regularization" min="0" step="any"
-                           placeholder="e.g. 0.001" value="{{ request.form.get('L1_regularization', '') }}">
+                           placeholder="e.g. 0.001" value="{{ request.form.get('L1_regularization', '') }}" {{ error_attributes("L1_regularization", errors) }}>
+                    {{ field_error("L1_regularization", errors) }}
                 </div>
 
                 <div class="form-group">
@@ -251,47 +363,16 @@
                         <button type="button" class="info-button" aria-label="About L2 regularization">
                             i
                             <span class="tooltip">
-                                Adds a penalty for squared weights in hidden and output layers, encouraging smaller weights.
+                                Penalizes squared weights, encouraging smaller weights.
                                 Enter a non-negative strength, such as 0.001. Larger values mean a stronger penalty.
                                 Enter 0 for no L2 penalty, or leave blank to use Zero2Neuro's default (no L2 regularization).
-                                Use L1 or L2, not both, with the installed Zero2Neuro/Keras version; leave the other field blank.
+                                Choose one regularizer and leave the other field blank.
                             </span>
                         </button>
                     </div>
                     <input type="number" id="L2_regularization" name="L2_regularization" min="0" step="any"
-                           placeholder="e.g. 0.001" value="{{ request.form.get('L2_regularization', '') }}">
-                </div>
-
-                <div class="form-group checkbox-group">
-                    <div class="checkbox-row">
-                        <input type="checkbox" id="batch_normalization" name="batch_normalization"{% if values.batch_normalization %} checked{% endif %}>
-
-                        <label for="batch_normalization">Batch Normalization</label>
-
-                        <button type="button" class="info-button" aria-label="About batch normalization">
-                            i
-                            <span class="tooltip">
-                                Normalize values between hidden layers to help stabilize network training.
-                            </span>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="form-group checkbox-group">
-                    <div class="checkbox-row">
-
-                        <input type="checkbox" id="batch_normalization_input" name="batch_normalization_input"{% if values.batch_normalization_input %} checked{% endif %}>
-
-                        <label for="batch_normalization_input">Input Batch Normalization</label>
-
-                        <button type="button" class="info-button" aria-label="About input batch normalization">
-                            i
-                            <span class="tooltip">
-                                Turn on batch normalization for input layers.
-                            </span>
-                        </button>
-
-                    </div>
+                           placeholder="e.g. 0.001" value="{{ request.form.get('L2_regularization', '') }}" {{ error_attributes("L2_regularization", errors) }}>
+                    {{ field_error("L2_regularization", errors) }}
                 </div>
             </fieldset>
 
@@ -312,11 +393,13 @@
                             i
                             <span class="tooltip">
                                 Dimensions of the final output. Enter positive integers separated by commas, such as 1 or 10, 20.
+                                <span id="rnn-output-help"{% if not is_rnn %} hidden{% endif %}>For sequence output, enter one feature count per time step. Add a final recurrent layer to produce one output per sequence. If pooling leaves exactly one time step, you can also enter a multidimensional output shape.</span>
+                                <span id="unet-output-help"{% if not is_unet %} hidden{% endif %}>Enter the number of output channels. You may also enter the full shape if its spatial dimensions match the decoder and refinement output.</span>
                             </span>
                         </button>
                     </div>
 
-                    <input type="text" id="output_shape" name="output_shape" placeholder="e.g. 1 or 10, 20" value="{{ values.output_shape }}" required {{ error_attributes("output_shape", errors) }}>
+                    <input type="text" id="output_shape" name="output_shape" placeholder="{{ 'e.g. 3 channels' if is_unet else 'e.g. 1 or 10, 20' }}" value="{{ values.output_shape }}" required {{ error_attributes("output_shape", errors) }}>
                     {{ field_error("output_shape", errors) }}
                 </div>
 
@@ -333,13 +416,14 @@
                     </div>
 
                     <select id="output_activation" name="output_activation" {{ error_attributes("output_activation", errors) }}>
-                        {% if values.output_activation not in dict(select_fields.output_activation.choices) %}
+                        {% if values.output_activation not in dict(select_fields.output_activation.choices) or (is_unet and values.output_activation == "elup1") %}
                         <option value="" selected disabled>Choose an option</option>
                         {% endif %}
                         {% for value, label in select_fields.output_activation.choices %}
-                        <option value="{{ value }}"{% if values.output_activation == value %} selected{% endif %}>{{ label }}</option>
+                        <option value="{{ value }}"{% if is_unet and value == "elup1" %} hidden disabled{% elif values.output_activation == value %} selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
+                    <input type="hidden" id="inactive_output_activation" name="inactive_output_activation" value="{{ values.inactive_output_activation }}">
                     {{ field_error("output_activation", errors) }}
                 </div>
             </section>
@@ -377,11 +461,30 @@
 <script src="{{ url_for('static', filename='network_selector.js') }}"></script>
 <script src="{{ url_for('static', filename='dropout_validation.js') }}"></script>
     <script>
-        const errorSummary = document.getElementById("form-errors");
-        if (errorSummary) errorSummary.focus();
+        {% if request.method == 'POST' and (config or errors or error) %}
+        window.addEventListener("load", () => {
+            // A POST response can also be rendered again on reload or history navigation.
+            if (performance.getEntriesByType("navigation")[0]?.type !== "navigate") return;
+
+            const errorSummary = document.getElementById("form-errors");
+            const invalidFields = document.querySelectorAll('form[data-draft-key="network"] [aria-invalid="true"]:enabled');
+            const firstInvalid = Array.from(invalidFields).find(field => field.getClientRects().length > 0);
+            const errorTarget = firstInvalid || errorSummary;
+            const target = errorTarget || document.getElementById("generated-config");
+            if (!target) return;
+
+            const navigation = document.querySelector(".page-navigation");
+            const { position, top } = getComputedStyle(navigation);
+            const offset = position === "fixed" || position === "sticky"
+                ? navigation.offsetHeight + (parseFloat(top) || 0) : 0;
+            target.style.scrollMarginTop = `${offset + 16}px`;
+            if (errorTarget) errorTarget.focus({ preventScroll: true });
+            target.scrollIntoView({ block: "start", behavior: "instant" });
+        }, { once: true });
+        {% endif %}
 
         function copyConfig() {
-            const configText = document.getElementById("config-text").innerText;
+            const configText = document.getElementById("config-text").textContent;
 
             navigator.clipboard.writeText(configText)
                 .then(() => {

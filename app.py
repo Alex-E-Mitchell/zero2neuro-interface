@@ -13,10 +13,12 @@ from config_store import save_config
 from config_rules import (
     NETWORK_ARCHITECTURES,
     DROPOUT_RULES,
+    JOINT_REGULARIZATION_ERROR,
     REGULARIZATION_RULES,
     validate_config_values,
 )
 from network_form import SELECT_FIELDS, prepare_network_form
+from input_preprocessing import TOKENIZER_SELECTS
 from data_page import register_data_page
 from review_page import register_review_page
 from experiment_page import register_experiment_page
@@ -45,7 +47,7 @@ def network():
             len(request.form.getlist("network_type")) > 1
             or selected_network_type not in NETWORK_ARCHITECTURES
         ):
-            errors["network_type"] = "Unknown network type. Please choose Fully Connected or CNN."
+            errors["network_type"] = "Unknown network type. Choose Fully Connected, CNN, RNN, or U-Net."
             
         optional_values = {}
 
@@ -55,6 +57,9 @@ def network():
             "L1_regularization",
             "L2_regularization",
         ):
+            if ((name == "dropout_input" and selected_network_type in ("rnn", "unet"))
+                    or (name == "dropout" and selected_network_type == "unet")):
+                continue
             raw = request.form.get(name, "").strip()
 
             if not raw:
@@ -70,6 +75,11 @@ def network():
             for message in validate_config_values(optional_values, rules):
                 field_name = message.split(" ", 1)[0]
                 errors[field_name] = message
+
+        penalties = ("L1_regularization", "L2_regularization")
+        if all(optional_values.get(name) is not None for name in penalties):
+            for name in penalties:
+                errors.setdefault(name, JOINT_REGULARIZATION_ERROR)
 
         if not errors:
             try:
@@ -97,6 +107,7 @@ def network():
         errors=errors,
         values=values,
         select_fields=SELECT_FIELDS,
+        tokenizer_selects=TOKENIZER_SELECTS,
         selected_network_type=selected_network_type,
     )
 

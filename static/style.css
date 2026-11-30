@@ -57,6 +57,7 @@ form { display:grid;gap:15px; }
 .form-section h3 { margin:0 0 10px;font-size:18px;font-weight:680;letter-spacing:-.025em;color:#253e4c; }
 .form-group {display:flex;flex-direction:column;min-width:0;}
 .form-group + .form-group { margin-top:19px; }
+.preprocessing-fields { margin:19px 0 0; padding:0; min-width:0; border:0; }
 .label-row { display:flex;align-items:center;gap:8px;margin-bottom:8px; }
 label { color:#354b5a;font-size:13px;font-weight:700;letter-spacing:.004em; }
 input:not([type="checkbox"]),select,textarea { display:block;width:100%;min-width:0;padding:12px 14px;border:1px solid #d5dfe7;border-radius:5px;outline:none;background:var(--field);color:#223949;font-family:inherit;font-size:14px;line-height:1.5;transition:border-color .15s,box-shadow .15s,background .15s;box-shadow:inset 0 1px 1px rgba(30,54,70,.015); }
