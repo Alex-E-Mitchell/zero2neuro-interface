@@ -15,7 +15,7 @@ function page(initialType, includeResult = true) {
         "tokenizer", "embedding", "standalone-embedding", "embedding-fields", "tokenizer-fields",
         "cnn-embedding-help", "token-input-help", "tokenizer_max_tokens",
         "conv_number_filters", "conv_kernel_size", "conv_pool_size", "conv_padding", "conv_activation",
-        "rnn-fields", "rnn-input-help", "rnn-output-help", "rnn_convolution", "rnn_pool_average_last",
+        "rnn-fields", "rnn-input-help", "rnn-output-help", "rnn_type", "rnn_convolution", "rnn_pool_average_last",
         "reverse-time-setting", "input-normalization-setting", "input-dropout-setting",
         "cnn-settings-title", "cnn-lists-help", "rnn-modules-title", "rnn-lists-help",
         "convolution-lists", "convolution-activation-setting", "convolution-padding-setting",
@@ -25,6 +25,7 @@ function page(initialType, includeResult = true) {
         "unet-input-help", "unet-output-help", "batch-normalization-setting", "convolution-average-setting",
         "convolution-strides-setting", "conv-padding-label", "dense-settings-title", "dense-settings-help",
         "dense-units-setting", "dense-activation-setting", "dense-dropout-setting",
+        "unet_number_filters", "unet_kernel_size", "unet_pool_size",
     ].map(id => [id, { hidden: false, disabled: false, required: false }]));
     elements.network_type.value = initialType;
     elements.input_shape.value = "34";
@@ -52,6 +53,10 @@ function page(initialType, includeResult = true) {
         assert.equal(event, "input");
         changes.pool = callback;
     };
+    elements.conv_number_filters.addEventListener = (event, callback) => {
+        assert.equal(event, "input");
+        changes.filters = callback;
+    };
     for (const id of ["network_type", "embedding", "tokenizer", "rnn_convolution", "unet_refinement"]) {
         elements[id].checked = false;
         elements[id].addEventListener = (event, callback) => {
@@ -60,7 +65,10 @@ function page(initialType, includeResult = true) {
         };
     }
     vm.runInNewContext(script, { document: { getElementById: id => elements[id] ?? null } });
-    return { elements, eluOption, hiddenUnits, normalization, pool(value) {
+    return { elements, eluOption, hiddenUnits, normalization, filters(value) {
+        elements.conv_number_filters.value = value;
+        changes.filters();
+    }, pool(value) {
         elements.rnn_pool_average_last.value = value;
         changes.pool();
     }, toggle(id, checked) {
@@ -99,7 +107,7 @@ test("U-Net preserves per-mode activation, refinement and hidden preprocessing d
 });
 
 test("RNN switches module visibility and shares padding with final pooling", () => {
-    const { elements, pool, select, toggle } = page("rnn");
+    const { elements, filters, pool, select, toggle } = page("rnn");
     assert.equal(elements["rnn-fields"].hidden, false);
     assert.equal(elements["input-dropout-setting"].hidden, true);
     assert.equal(elements["convolution-lists"].hidden, true);
@@ -108,10 +116,16 @@ test("RNN switches module visibility and shares padding with final pooling", () 
     assert.equal(elements["convolution-padding-setting"].hidden, false);
     toggle("rnn_convolution", true);
     assert.equal(elements["convolution-lists"].hidden, false);
+    assert.equal(elements.rnn_type.required, true);
+    assert.equal(elements.conv_kernel_size.required, true);
+    filters("");
+    assert.equal(elements.conv_kernel_size.required, false);
     toggle("embedding", true);
     assert.equal(elements.input_shape.placeholder, "e.g. 20 (sequence length)");
     select("cnn");
     assert.equal(elements["rnn-fields"].hidden, true);
+    assert.equal(elements.rnn_type.required, false);
+    assert.equal(elements.conv_kernel_size.required, true);
     assert.equal(elements["input-dropout-setting"].hidden, false);
     assert.equal(elements.embedding.disabled, true);
     select("rnn");
@@ -131,7 +145,7 @@ test("preprocessing controls follow tokenizer, standalone embedding and network 
     toggle("tokenizer", true);
     assert.equal(elements["tokenizer-fields"].hidden, false);
     assert.equal(elements["embedding-fields"].disabled, false);
-    assert.equal(elements.tokenizer_max_tokens.min, "2");
+    assert.equal(elements.tokenizer_max_tokens.min, "3");
     toggle("tokenizer", false);
     select("fully_connected");
     assert.equal(elements.embedding.checked, true);

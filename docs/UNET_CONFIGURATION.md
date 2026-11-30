@@ -45,7 +45,8 @@ until the user supplies values.
 | `conv_activation` | String, `elu` | Uses the shared activation registry, including `elup1`. |
 
 With refinement off, the interface omits the refinement lists and activation.
-The independent decoder padding and spatial regularization settings still
+The file always includes the chosen decoder padding, including `valid` with
+refinement off. Spatial dropout and convolution batch normalization still
 configure the U-Net itself. The pinned builder omits `conv_pool_average_size`
 and `conv_strides` from its U-Net call. Refinement uses stride 1 and max pooling,
 with no average pooling or global max pooling.

@@ -472,6 +472,37 @@ def test_unet_drafts_refinement_errors_and_review_exports(page):
     expect(page.locator("#unet_refinement")).not_to_be_checked()
 
 
+def test_network_restores_compatible_activation_and_copies_exact_preview(page):
+    page.evaluate('''localStorage.setItem('zero2neuro:draft:v1:network', JSON.stringify({
+        network_type: 'unet', output_activation: 'elup1',
+        input_shape: '8, 1', output_shape: '2',
+        unet_number_filters: '4', unet_kernel_size: '1', unet_pool_size: '0'
+    }))''')
+    page.reload()
+    expect(page.locator('#output_activation')).to_have_value('linear')
+    expect(page.locator('#unet_number_filters')).to_have_attribute('required', '')
+    expect(page.locator('#conv_kernel_size')).not_to_have_attribute('required', '')
+    architecture = page.locator('#network_type')
+    architecture.select_option('cnn')
+    expect(page.locator('#output_activation')).to_have_value('elup1')
+    expect(page.locator('#conv_kernel_size')).to_have_attribute('required', '')
+    architecture.select_option('unet')
+    generate(page)
+    preview = page.locator('#config-text')
+    expect(preview).to_be_visible()
+    text = preview.text_content()
+    assert text.endswith('--output_activation=linear\n')
+    page.evaluate('''Object.defineProperty(navigator, 'clipboard', {value: {
+        writeText(text) { window.copiedConfig = text; return Promise.resolve(); }
+    }})''')
+    copy = page.get_by_role('button', name='Copy Config')
+    copy.click()
+    expect(page.get_by_role('button', name='Copied!')).to_be_visible()
+    assert page.evaluate('window.copiedConfig') == text
+    ids = page.locator('[id]').evaluate_all('(elements) => elements.map(element => element.id)')
+    assert len(ids) == len(set(ids))
+
+
 def test_mae_loss_preview_and_export(page):
     navigate(page, 'Experiment')
     fill_experiment(page)

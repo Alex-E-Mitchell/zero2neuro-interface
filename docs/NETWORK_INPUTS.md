@@ -42,7 +42,7 @@ the Fully Connected builder. These groups are excluded from the FC inventory.
 | --- | --- | --- |
 | Fully Connected numeric | One positive feature count | Dense layers receive the numeric features. |
 | Fully Connected integer IDs | One positive sequence length | Enable embedding. Set a positive maximum token count and embedding width. IDs range from zero through maximum tokens minus one. The builder flattens the vectors before the dense stack. |
-| Fully Connected, 1D CNN, or RNN text | `[1]` (enter `1` in the form) | Tokenization enables embedding. Set a maximum token count of at least two, a positive output sequence length and a positive embedding width. |
+| Fully Connected, 1D CNN, or RNN text | `[1]` (enter `1` in the form) | Tokenization enables embedding. Set a maximum token count of at least three, a positive output sequence length and a positive embedding width. |
 | RNN integer IDs | One positive sequence length | Enable embedding and set a positive maximum token count and embedding width. |
 | Numeric CNN | Spatial dimensions followed by channels | Use the existing 1D, 2D or 3D CNN shape and pooling rules. |
 
@@ -77,7 +77,10 @@ The argument-file parser removes inline comments starting at `#`, trailing
 whitespace and blank lines. Ordinary value lines retain leading and internal spaces.
 The interface rejects option-like entries and argument-file references. Vocabulary
 order determines IDs, starting at 2. Keras reserves 0 for padding and 1 for unknown
-tokens. Fixed entries must be unique and fit alongside those two slots.
+tokens. Fixed entries must be unique and fit alongside those two slots. A text
+token capacity of two leaves no room for a real token. With the pinned TensorFlow
+runtime this can fail during vocabulary adaptation when the lookup table receives
+empty keys. Integer-only embeddings still allow a table of size one.
 The config download uses UTF-8. The upstream file reader uses Python's default
 text encoding. On installations with a different locale encoding, Python's
 UTF-8 mode preserves non-ASCII entries when reading the downloaded file.

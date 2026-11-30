@@ -8,6 +8,7 @@ const embedding = document.getElementById("embedding");
 const rnnConvolution = document.getElementById("rnn_convolution");
 const finalAveragePool = document.getElementById("rnn_pool_average_last");
 const unetRefinement = document.getElementById("unet_refinement");
+const convFilters = document.getElementById("conv_number_filters");
 const outputActivation = document.getElementById("output_activation");
 const inactiveOutputActivation = document.getElementById("inactive_output_activation");
 const eluPlusOneOutput = outputActivation.querySelector('option[value="elup1"]');
@@ -32,7 +33,7 @@ function updateNetworkType() {
     embeddingFields.hidden = embeddingFields.disabled = !embedded;
     const tokenizerFields = document.getElementById("tokenizer-fields");
     tokenizerFields.hidden = tokenizerFields.disabled = !useTokenizer;
-    document.getElementById("tokenizer_max_tokens").min = tokenizer.checked ? "2" : "1";
+    document.getElementById("tokenizer_max_tokens").min = useTokenizer ? "3" : "1";
     fullyConnectedFields.hidden = !isSupported;
     fullyConnectedFields.disabled = !isSupported;
     // Hidden controls retain their values for browser drafts and POST re-renders.
@@ -60,9 +61,22 @@ function updateNetworkType() {
         document.getElementById(id).hidden = isUnet;
     }
     eluPlusOneOutput.hidden = eluPlusOneOutput.disabled = isUnet;
+    if (isUnet && outputActivation.value === "elup1") {
+        inactiveOutputActivation.value = "elup1";
+        outputActivation.value = "linear";
+    }
     generateButton.disabled = !isSupported;
     document.getElementById("input_shape").required = isSupported;
     document.getElementById("output_shape").required = isSupported;
+    document.getElementById("rnn_type").required = isRnn;
+    for (const id of ["unet_number_filters", "unet_kernel_size", "unet_pool_size"]) {
+        document.getElementById(id).required = isUnet;
+    }
+    const requiresConvLists = isCnn || (isUnet && unetRefinement.checked);
+    convFilters.required = requiresConvLists;
+    document.getElementById("conv_pool_size").required = requiresConvLists;
+    document.getElementById("conv_kernel_size").required =
+        requiresConvLists || (isRnn && rnnConvolution.checked && !!convFilters.value.trim());
     document.getElementById("fc-input-help").hidden = !isFullyConnected || tokenizer.checked;
     document.getElementById("token-input-help").hidden = !useTokenizer;
     document.getElementById("cnn-input-help").hidden = !isCnn || tokenizer.checked;
@@ -98,5 +112,6 @@ for (const control of [tokenizer, embedding, rnnConvolution, unetRefinement]) {
     control.addEventListener("change", onNetworkSettingsChange);
 }
 finalAveragePool.addEventListener("input", updateNetworkType);
+convFilters.addEventListener("input", updateNetworkType);
 
 updateNetworkType();

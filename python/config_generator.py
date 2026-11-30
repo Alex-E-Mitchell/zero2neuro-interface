@@ -164,6 +164,11 @@ def generate_network_config(
     if network_type == "rnn":
         dropout_input = None
         batch_normalization_input = False
+    if not is_unet:
+        for name, enabled in (("batch_normalization", batch_normalization),
+                              ("batch_normalization_input", batch_normalization_input)):
+            if enabled is not None and type(enabled) is not bool:
+                raise ValueError(f"{name} must be a boolean flag.")
     dropout_rates = {} if is_unet else {"dropout": dropout, "dropout_input": dropout_input}
     regularization = {"L1_regularization": L1_regularization, "L2_regularization": L2_regularization}
     errors = validate_config_values(dropout_rates, DROPOUT_RULES)
@@ -219,8 +224,7 @@ def generate_network_config(
             append_integer_lists(lines, refinement, UNET_REFINEMENT_LISTS)
             lines.append(f"--conv_activation={conv_activation}")
         # The decoder shares the refinement padding even when refinement is off.
-        if conv_number_filters or conv_padding != "valid":
-            lines.append(f"--conv_padding={conv_padding}")
+        lines.append(f"--conv_padding={conv_padding}")
     if network_type in ("cnn", "rnn", "unet"):
         if conv_batch_normalization:
             lines.append("--conv_batch_normalization")

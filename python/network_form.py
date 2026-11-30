@@ -239,6 +239,9 @@ def prepare_network_form(submitted=None):
         input_errors = validate_unet_arguments(parsed.get("input_shape"), parsed.get("output_shape"), parsed)
     else:
         input_errors = validate_preprocessing(values["network_type"], parsed.get("input_shape"), parsed)
+        if (architecture == "fully_connected" and "input_shape" in parsed
+                and len(parsed["input_shape"]) != 1):
+            input_errors.setdefault("input_shape", "Fully Connected input shape must contain exactly one positive integer.")
     for name, message in input_errors.items():
         errors.setdefault(name, message)
 

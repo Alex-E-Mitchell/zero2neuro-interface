@@ -53,6 +53,7 @@ def test_embedding_only_and_inactive_settings():
     (CNN, {"tokenizer_output_sequence_length": 3}, "Max pooling"),
     (CNN, {"tokenizer_output_sequence_length": 2}, "kernel size"),
     (FC, {"tokenizer_max_tokens": 1}, "tokenizer_max_tokens"),
+    (FC, {"tokenizer_max_tokens": 2}, "tokenizer_max_tokens"),
     (FC, {"embedding_dimensions": None}, "embedding_dimensions"),
     (FC, {"tokenizer_output_sequence_length": None}, "tokenizer_output_sequence_length"),
     (FC, {"tokenizer_standardize": "None"}, "tokenizer_standardize"),
@@ -97,6 +98,14 @@ def test_stale_hidden_form_fields_are_ignored():
     fields = dict(FORM, tokenizer_max_tokens="bad", tokenizer_vocabulary="--force")
     del fields["tokenizer"]
     assert generate_network_config(**FC) in app.test_client().post("/", data=fields).text
+
+
+def test_text_token_capacity_requires_at_least_one_real_token():
+    client = app.test_client()
+    invalid = client.post("/", data=dict(FORM, tokenizer_max_tokens="2"))
+    assert 'id="tokenizer_max_tokens-error"' in invalid.text
+    assert 'id="config-text"' not in invalid.text
+    assert "--tokenizer_max_tokens=3\n" in client.post("/", data=dict(FORM, tokenizer_max_tokens="3")).text
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "latin-1", "iso-8859-1", "ascii", "utf-16"])

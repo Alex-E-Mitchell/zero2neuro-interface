@@ -14,7 +14,7 @@
             <label for="{{ name }}">{{ select_fields[name].label }}</label>
             <button type="button" class="info-button" aria-label="About {{ select_fields[name].label | lower }}">i<span class="tooltip">{{ help }}</span></button>
         </div>
-        <select id="{{ name }}" name="{{ name }}" {{ error_attributes(name, errors) }}>
+        <select id="{{ name }}" name="{{ name }}"{% if name == 'rnn_type' and selected_network_type == 'rnn' %} required{% endif %} {{ error_attributes(name, errors) }}>
             {% if values[name] not in dict(select_fields[name].choices) %}<option value="" selected disabled>Choose an option</option>{% endif %}
             {% for value, label in select_fields[name].choices %}
             <option value="{{ value }}"{% if values[name] == value %} selected{% endif %}>{{ label }}</option>

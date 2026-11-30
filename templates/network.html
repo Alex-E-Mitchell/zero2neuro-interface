@@ -93,7 +93,7 @@
                         <button type="button" class="info-button" aria-label="About input batch normalization">
                             i
                             <span class="tooltip">
-                                Turn on batch normalization for input layers.
+                                Normalize Fully Connected input features after any embedding. Zero2Neuro's CNN builder ignores this setting.
                             </span>
                         </button>
                     </div>
@@ -108,11 +108,13 @@
                                 Fraction of input features temporarily turned off before the hidden layers during training.
                                 For example, 0.2 means 20%. Enter a value greater than or equal to 0 and less than 1; 0 turns input dropout off.
                                 Leave blank to use Zero2Neuro's default (no input dropout).
+                                Zero2Neuro's CNN builder ignores this setting.
                             </span>
                         </button>
                     </div>
                     <input type="number" id="dropout_input" name="dropout_input" min="0" max="0.9999999999999999" step="any"
-                           placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout_input', '') }}">
+                           placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout_input', '') }}" {{ error_attributes("dropout_input", errors) }}>
+                    {{ field_error("dropout_input", errors) }}
                 </div>
                 <div class="form-group" id="input-preprocessing-settings"{% if is_unet %} hidden{% endif %}>
                     {% include "network_preprocessing.html" %}
@@ -157,7 +159,7 @@
                         </button>
                     </div>
                     <input type="text" id="conv_number_filters" name="conv_number_filters" placeholder="e.g. 8, 16"
-                           value="{{ values.conv_number_filters }}" {{ error_attributes("conv_number_filters", errors) }}>
+                           value="{{ values.conv_number_filters }}"{% if selected_network_type == 'cnn' or (is_unet and values.unet_refinement) %} required{% endif %} {{ error_attributes("conv_number_filters", errors) }}>
                     {{ field_error("conv_number_filters", errors) }}
                 </div>
 
@@ -170,7 +172,7 @@
                         </button>
                     </div>
                     <input type="text" id="conv_kernel_size" name="conv_kernel_size" placeholder="e.g. 3, 3"
-                           value="{{ values.conv_kernel_size }}" {{ error_attributes("conv_kernel_size", errors) }}>
+                           value="{{ values.conv_kernel_size }}"{% if show_convolution and (not is_rnn or values.conv_number_filters.strip()) %} required{% endif %} {{ error_attributes("conv_kernel_size", errors) }}>
                     {{ field_error("conv_kernel_size", errors) }}
                 </div>
 
@@ -179,11 +181,11 @@
                         <label for="conv_pool_size">Max-Pooling Sizes per Layer</label>
                         <button type="button" class="info-button" aria-label="About convolution max pooling">
                             i
-                            <span class="tooltip">Keep the largest nearby values after recurrent and convolution operations. Enter sizes in layer order, such as 0, 2. A value of 0 skips pooling in that layer. Enter a single 0 to skip max pooling throughout.</span>
+                            <span class="tooltip">Keep the largest nearby values after recurrent and convolution operations. Enter sizes in layer order, such as 0, 2. A value of 0 skips pooling at that layer. A value of 1 also skips pooling. In a CNN or U-Net refinement stack, a single 0 expands to cover every layer.</span>
                         </button>
                     </div>
                     <input type="text" id="conv_pool_size" name="conv_pool_size" placeholder="e.g. 0, 2"
-                           value="{{ values.conv_pool_size }}" {{ error_attributes("conv_pool_size", errors) }}>
+                           value="{{ values.conv_pool_size }}"{% if selected_network_type == 'cnn' or (is_unet and values.unet_refinement) %} required{% endif %} {{ error_attributes("conv_pool_size", errors) }}>
                     {{ field_error("conv_pool_size", errors) }}
                 </div>
 
@@ -339,7 +341,8 @@
                         </button>
                     </div>
                     <input type="number" id="dropout" name="dropout" min="0" max="0.9999999999999999" step="any"
-                           placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout', '') }}">
+                           placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout', '') }}" {{ error_attributes("dropout", errors) }}>
+                    {{ field_error("dropout", errors) }}
                 </div>
 
                 <div class="form-group">
@@ -396,7 +399,7 @@
                             i
                             <span class="tooltip">
                                 Dimensions of the final output. Enter positive integers separated by commas, such as 1 or 10, 20.
-                                <span id="rnn-output-help"{% if not is_rnn %} hidden{% endif %}>For a sequence output, enter only the feature count per time step. The model keeps the time axis. Add a final recurrent layer to produce one output per sequence.</span>
+                                <span id="rnn-output-help"{% if not is_rnn %} hidden{% endif %}>For sequence output, enter one feature count per time step. Add a final recurrent layer to produce one output per sequence. If pooling leaves exactly one time step, you can also enter a multidimensional output shape.</span>
                                 <span id="unet-output-help"{% if not is_unet %} hidden{% endif %}>Enter the number of output channels. You may also enter the full shape if its spatial dimensions match the decoder and refinement output.</span>
                             </span>
                         </button>
@@ -468,7 +471,7 @@
         if (errorSummary) errorSummary.focus();
 
         function copyConfig() {
-            const configText = document.getElementById("config-text").innerText;
+            const configText = document.getElementById("config-text").textContent;
 
             navigator.clipboard.writeText(configText)
                 .then(() => {

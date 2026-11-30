@@ -10,7 +10,7 @@ The Flask application currently provides four pages:
 
 | Page | Route | Description |
 |---|---|---|
-| Network | `/` | Configure Fully Connected or Convolutional Neural Networks |
+| Network | `/` | Configure Fully Connected, CNN, RNN, and U-Net models |
 | Data | `/data` | Configure dataset formats, columns, and splitting methods |
 | Experiment | `/experiment` | Configure training parameters and evaluation settings |
 | Review | `/review` | Review and download generated configuration files |
@@ -63,9 +63,11 @@ For multidimensional shapes, each dimension is written on a separate line:
 
 Hidden layers may also be empty. In that case, the generator emits `--number_hidden_units` without additional values, allowing the parser to receive an empty list.
 
-CNN validation includes matching layer-list lengths and spatial-size checks. The supported CNN options are a subset of the options available in Zero2Neuro.
+CNN validation includes matching layer-list lengths and spatial-size checks. Input Dropout and Input Batch Normalization remain available for CNN configuration compatibility and have no effect in the pinned CNN builder.
 
 See the [Fully Connected argument and preprocessing guide](docs/NETWORK_INPUTS.md), [CNN Configuration](docs/CNN_CONFIGURATION.md), [RNN Configuration](docs/RNN_CONFIGURATION.md), and [U-Net Configuration](docs/UNET_CONFIGURATION.md).
+
+The [Network argument coverage audit](docs/NETWORK_ARGUMENT_COVERAGE.md) traces the parser and builder options for all four architectures.
 
 ### Data Configuration
 

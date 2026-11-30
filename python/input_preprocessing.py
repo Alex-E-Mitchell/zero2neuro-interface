@@ -99,7 +99,8 @@ def validate_preprocessing(network_type, input_shape, options):
               or type(input_shape[0]) is not int or input_shape[0] <= 0):
             errors["input_shape"] = "For integer sequences, enter one positive sequence length."
 
-    sizes = {"tokenizer_max_tokens": 2 if tokenize else 1, "embedding_dimensions": 1}
+    # TextVectorization needs a real token alongside padding and OOV.
+    sizes = {"tokenizer_max_tokens": 3 if tokenize else 1, "embedding_dimensions": 1}
     if tokenize:
         sizes["tokenizer_output_sequence_length"] = 1
     for name, minimum in sizes.items():

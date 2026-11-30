@@ -76,11 +76,10 @@ def network():
                 field_name = message.split(" ", 1)[0]
                 errors[field_name] = message
 
-        if selected_network_type == "unet":
-            penalties = ("L1_regularization", "L2_regularization")
-            if all(optional_values.get(name) is not None for name in penalties):
-                for name in penalties:
-                    errors.setdefault(name, JOINT_REGULARIZATION_ERROR)
+        penalties = ("L1_regularization", "L2_regularization")
+        if all(optional_values.get(name) is not None for name in penalties):
+            for name in penalties:
+                errors.setdefault(name, JOINT_REGULARIZATION_ERROR)
 
         if not errors:
             try:

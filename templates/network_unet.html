@@ -15,7 +15,7 @@
             <label for="{{ name }}">{{ label }}</label>
             <button type="button" class="info-button" aria-label="About {{ label | lower }}">i<span class="tooltip">{{ help }}</span></button>
         </div>
-        <input type="text" id="{{ name }}" name="{{ name }}" placeholder="{{ placeholder }}" value="{{ values[name] }}" {{ error_attributes(name, errors) }}>
+        <input type="text" id="{{ name }}" name="{{ name }}" placeholder="{{ placeholder }}" value="{{ values[name] }}"{% if is_unet %} required{% endif %} {{ error_attributes(name, errors) }}>
         {{ field_error(name, errors) }}
     </div>
     {% endfor %}

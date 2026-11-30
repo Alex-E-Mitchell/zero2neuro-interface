@@ -83,11 +83,24 @@ def test_all_ranks_and_skip_types(shape, skip_type):
 def test_disabled_pooling_and_omitted_options():
     text = config(conv_padding="valid", unet_pool_size=[0, 1], output_shape=[28, 3], conv_activation="ignored")
     assert "--unet_pool_size\n0\n1\n" in text
-    assert "--conv_" not in text
+    assert [line for line in text.splitlines() if line.startswith("--conv_")] == ["--conv_padding=valid"]
     assert "--spatial_dropout" not in text
     assert "None" not in text
     text = config(conv_number_filters=[8, 4], conv_kernel_size=3, conv_pool_size=[0])
     assert "--conv_pool_size\n0\n0\n" in text
+
+
+def test_core_decoder_settings_survive_disabled_refinement():
+    response = app.test_client().post("/", data=FORM | {
+        "unet_kernel_size": "1", "conv_padding": "valid",
+        "spatial_dropout": "0", "conv_batch_normalization": "on",
+        "conv_activation": "stale", "conv_kernel_size": "stale",
+    })
+    expected = config(unet_kernel_size=1, conv_padding="valid", spatial_dropout=0,
+                      conv_batch_normalization=True, output_activation="linear")
+    assert expected in response.text
+    assert "--conv_padding=valid\n--conv_batch_normalization\n--spatial_dropout=0.0\n" in expected
+    assert "--conv_kernel_size" not in expected and "--conv_activation" not in expected
 
 
 @pytest.mark.parametrize("overrides,field", [

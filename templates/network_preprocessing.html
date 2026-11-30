@@ -31,8 +31,8 @@
 
 {% set embedded = values.tokenizer or (standalone and values.embedding) %}
 <fieldset class="preprocessing-fields" id="embedding-fields" aria-label="Embedding settings"{% if not embedded %} hidden disabled{% endif %}>
-    {{ size_input("tokenizer_max_tokens", "Maximum tokens", 2 if values.tokenizer else 1,
-                  "Number of token IDs the embedding can represent. With tokenization, include two slots for padding and unknown tokens.") }}
+    {{ size_input("tokenizer_max_tokens", "Maximum tokens", 3 if values.tokenizer else 1,
+                  "Number of token IDs the embedding can represent. Text needs at least three slots: padding, unknown tokens, and at least one vocabulary entry.") }}
     {{ size_input("embedding_dimensions", "Embedding dimensions", 1, "Number of learned features per token.") }}
 </fieldset>
 <fieldset class="preprocessing-fields" id="tokenizer-fields" aria-label="Tokenizer settings"{% if not values.tokenizer %} hidden disabled{% endif %}>
