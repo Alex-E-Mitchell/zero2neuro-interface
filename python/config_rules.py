@@ -15,6 +15,7 @@ CNN rules follow upstream release v0.11.4 and keras3_tools v0.2.1.
 See docs/CNN_CONFIGURATION.md for source revisions, interface policies, and gaps.
 """
 import math
+from input_preprocessing import PREPROCESSING_FIELDS, validate_preprocessing
 
 # Zero2Neuro --dropout and --dropout_input are optional floats (default None), passed to Keras
 # Dropout. The TensorFlow backend requires 0 <= rate < 1 during training.
@@ -81,13 +82,17 @@ def validate_cnn_arguments(input_shape, arguments):
     Equal nonempty lists are interface policy: upstream zip silently truncates.
     Stride is 1, average pooling is omitted, and max pooling uses its size as stride.
     """
-    errors = {}
-    if (not isinstance(input_shape, list) or len(input_shape) not in (2, 3, 4)
+    errors = validate_preprocessing("cnn", input_shape, arguments)
+    if arguments.get("tokenizer"):
+        spatial = [arguments.get("tokenizer_output_sequence_length")]
+    elif (not isinstance(input_shape, list) or len(input_shape) not in (2, 3, 4)
             or any(type(d) is not int or d <= 0 for d in input_shape)):
         errors["input_shape"] = (
             "CNN input shape must contain 2, 3, or 4 positive integers: "
             "spatial dimensions followed by channels, without batch size."
         )
+    else:
+        spatial = input_shape[:-1]
     for name, minimum in CNN_LIST_MINIMUMS.items():
         values = arguments.get(name)
         if (not isinstance(values, list) or not values
@@ -104,7 +109,6 @@ def validate_cnn_arguments(input_shape, arguments):
     if errors:
         return errors
 
-    spatial = input_shape[:-1]
     for layer, (kernel, pool) in enumerate(zip(
             arguments["conv_kernel_size"], arguments["conv_pool_size"]), start=1):
         if arguments["conv_padding"] == "valid":
@@ -132,6 +136,7 @@ _COMMON_OPTIONAL = {
     "number_hidden_units", "hidden_activation", "output_activation",
     "batch_normalization", "batch_normalization_input", "dropout", "dropout_input",
     "L1_regularization", "L2_regularization",
+    *PREPROCESSING_FIELDS,
 }
 
 NETWORK_ARCHITECTURES = {

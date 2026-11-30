@@ -12,6 +12,8 @@ function page(initialType, includeResult = true) {
     const elements = Object.fromEntries([
         "network_type", "fully-connected-fields", "cnn-fields", "cnn-status", "generate-button",
         "input_shape", "output_shape", "fc-input-help", "cnn-input-help",
+        "tokenizer", "embedding", "standalone-embedding", "embedding-fields", "tokenizer-fields",
+        "cnn-embedding-help", "token-input-help", "tokenizer_max_tokens",
         "conv_number_filters", "conv_kernel_size", "conv_pool_size", "conv_padding", "conv_activation",
     ].map(id => [id, { hidden: false, disabled: false, required: false }]));
     elements.network_type.value = initialType;
@@ -30,17 +32,43 @@ function page(initialType, includeResult = true) {
         elements["generated-config"] = { hidden: false };
         elements["form-errors"] = { hidden: false };    
     }
-    let change;
-    elements.network_type.addEventListener = (event, callback) => {
-        assert.equal(event, "change");
-        change = callback;
-    };
+    const changes = {};
+    for (const id of ["network_type", "embedding", "tokenizer"]) {
+        elements[id].checked = false;
+        elements[id].addEventListener = (event, callback) => {
+            assert.equal(event, "change");
+            changes[id] = callback;
+        };
+    }
     vm.runInNewContext(script, { document: { getElementById: id => elements[id] ?? null } });
-    return { elements, hiddenUnits, normalization, select(type) {
+    return { elements, hiddenUnits, normalization, toggle(id, checked) {
+        elements[id].checked = checked;
+        changes[id]();
+    }, select(type) {
         elements.network_type.value = type;
-        change();
+        changes.network_type();
     } };
 }
+
+test("preprocessing controls follow tokenizer, standalone embedding and network type", () => {
+    const { elements, toggle, select } = page("fully_connected");
+    assert.equal(elements["tokenizer-fields"].disabled, true);
+    assert.equal(elements["embedding-fields"].disabled, true);
+    toggle("embedding", true);
+    assert.equal(elements["embedding-fields"].disabled, false);
+    select("cnn");
+    assert.equal(elements.embedding.disabled, true);
+    assert.equal(elements["embedding-fields"].disabled, true);
+    toggle("tokenizer", true);
+    assert.equal(elements["tokenizer-fields"].hidden, false);
+    assert.equal(elements["embedding-fields"].disabled, false);
+    assert.equal(elements.tokenizer_max_tokens.min, "2");
+    toggle("tokenizer", false);
+    select("fully_connected");
+    assert.equal(elements.embedding.checked, true);
+    assert.equal(elements["embedding-fields"].hidden, false);
+    assert.equal(elements.tokenizer_max_tokens.min, "1");
+});
 
 function assertMode(elements, isFullyConnected) {
     assert.equal(elements["fully-connected-fields"].hidden, false);

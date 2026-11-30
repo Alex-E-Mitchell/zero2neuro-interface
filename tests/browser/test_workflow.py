@@ -1,5 +1,6 @@
 """Real browser checks: forms, JavaScript, validation, sessions and downloaded bytes."""
 from pathlib import Path
+from urllib.parse import urljoin
 from zipfile import ZipFile
 
 import pytest
@@ -133,6 +134,57 @@ def test_cnn_dropout_is_optional_and_serializes_explicit_zero(page):
         field.fill('0')
     generate(page)
     expect(preview).to_contain_text('--dropout=0.0\n--dropout_input=0.0\n')
+
+
+@pytest.mark.parametrize("cnn", [False, True], ids=["dense", "conv1d"])
+def test_text_preprocessing_draft_validation_and_review(page, cnn):
+    fill_network(page, cnn)
+    tokenizer = page.locator("#tokenizer")
+    embedding = page.locator("#embedding")
+    vocabulary = page.locator("#tokenizer_vocabulary")
+    expect(vocabulary).to_be_hidden()
+    if cnn:
+        expect(embedding).to_be_hidden()
+    else:
+        embedding.check()
+    tokenizer.check()
+    generate(page)
+    for field in ("input_shape", "tokenizer_max_tokens", "embedding_dimensions",
+                  "tokenizer_output_sequence_length"):
+        expect(page.locator(f"#{field}-error")).to_be_visible()
+    page.locator("#input_shape").fill("1")
+    page.locator("#tokenizer_max_tokens").fill("7")
+    page.locator("#embedding_dimensions").fill("2")
+    page.locator("#tokenizer_output_sequence_length").fill("6")
+    page.locator("#tokenizer_standardize").select_option("lower")
+    vocabulary.fill(" pear\nred apple")
+    page.reload()
+    expect(tokenizer).to_be_checked()
+    expect(vocabulary).to_have_value(" pear\nred apple")
+    generate(page)
+    preview = page.locator("#config-text")
+    expect(preview).to_be_visible()
+    text = preview.text_content()
+    assert "--tokenizer_vocabulary\n pear\nred apple\n" in text
+    assert "--embedding\n" in text
+    navigate(page, "Review")
+    link = page.locator('a[href^="/review/download/network/"]')
+    assert page.request.get(urljoin(page.url, link.get_attribute("href"))).text() == text
+    navigate(page, "Network")
+    tokenizer.uncheck()
+    expect(vocabulary).to_be_hidden()
+    if cnn:
+        page.locator("#input_shape").fill("8, 2")
+    else:
+        expect(embedding).to_be_checked()
+        page.locator("#input_shape").fill("8")
+    generate(page)
+    expect(preview).to_be_visible()
+    lines = preview.text_content().splitlines()
+    assert "--tokenizer" not in lines and "--tokenizer_vocabulary" not in lines
+    assert ("--embedding" in lines) == (not cnn)
+    tokenizer.check()
+    expect(vocabulary).to_have_value(" pear\nred apple")
 
 
 def test_data_dynamic_fields_and_error_correction(page):

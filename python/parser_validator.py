@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 from functools import lru_cache
+from io import StringIO
 from pathlib import Path
 
 
@@ -75,7 +76,10 @@ def validate_config(config_text):
             parser = _load_parser(repository_path)
 
             arguments = []
-            for line in config_text.splitlines():
+            # Match the upstream reader's text-file iteration, including tokens
+            # containing whitespace such as vertical tabs inside a value line.
+            for line in StringIO(config_text, newline=None):
+                line = line.removesuffix("\n")
                 arguments.extend(
                     parser.convert_arg_line_to_args(line)
                 )

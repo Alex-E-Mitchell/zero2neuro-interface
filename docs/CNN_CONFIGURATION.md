@@ -33,7 +33,7 @@ with explicit interface policies below, rather than relying on documentation alo
 
 | Field | Rule |
 | --- | --- |
-| Input shape | A list of 2, 3, or 4 positive integers, including channels last, excluding batch size. Examples: `100, 2`; `128, 128, 3`; `16, 16, 16, 1`. |
+| Input shape | Numeric inputs take 2, 3, or 4 positive integers with channels last. Text input takes a single dimension of 1. Its sequence length determines the spatial size and its embedding dimensions determine the channel count. |
 | Filters | Non-empty list of positive integers, one count per convolution layer. |
 | Kernels | Non-empty list of positive integers, one per layer. A scalar expands equally over all spatial axes. |
 | Max pooling | Non-empty list of non-negative integers, one per layer. Both 0 and 1 skip pooling; values above 1 pool with stride equal to size. |
@@ -65,8 +65,9 @@ use `--name=value`; output ends with a newline. An empty dense stack emits a bar
   these values explicitly into a stack that calls `len`/`zip` on them. Python helper
   defaults therefore do not rescue missing parser values. The interface requires
   explicit non-empty lists and shapes as a beginner policy.
-- Upstream permits an input rank of one with tokenizer/embedding modes. This form
-  has neither feature, so only numeric CNN inputs with ranks 2–4 are supported.
+- Tokenized text uses Conv1D. Standalone embedding of an integer sequence selects
+  Conv3D in the pinned CNN builder and fails on the embedded tensor's rank.
+  See [Network input arguments](NETWORK_INPUTS.md).
 - Channel order assumes Keras `channels_last`, matching official Zero2Neuro examples.
   Upstream does not explicitly set `data_format`; a user's Keras configuration can
   change it. Confirm this setting in the actual execution environment.

@@ -6,6 +6,10 @@ option. Keep generation and underlying network rules in their existing modules.
 
 from config_generator import parse_integer_list, validate_hidden_units, validate_shape
 from config_rules import ACTIVATION_CHOICES, CNN_LIST_MINIMUMS, CNN_CHOICES, validate_cnn_arguments
+from input_preprocessing import (
+    EMBEDDING_INTEGERS, PREPROCESSING_FIELDS, TOKENIZER_SELECTS,
+    active_preprocessing, parse_vocabulary, validate_preprocessing,
+)
 
 CNN_PADDING_LABELS = {
     "valid": "Valid (no added border)",
@@ -71,6 +75,8 @@ def prepare_network_form(submitted=None):
     values.update({name: field["default"] for name, field in SELECT_FIELDS.items()})
     values.update({name: False for name in CHECKBOX_FIELDS})
     values.update({name: "" for name in CNN_LIST_MINIMUMS})
+    values.update({name: "" for name in PREPROCESSING_FIELDS})
+    values.update(tokenizer=False, embedding=False)
     parsed, errors = {}, {}
     if submitted is None:
         return values, parsed, errors
@@ -109,6 +115,21 @@ def prepare_network_form(submitted=None):
         values[name] = name in submitted
         parsed[name] = values[name]
 
+    for name in PREPROCESSING_FIELDS:
+        values[name] = name in submitted if name in ("tokenizer", "embedding") else submitted.get(name, "")
+    preprocessing = active_preprocessing(values)
+    for name in (*EMBEDDING_INTEGERS, "tokenizer_output_sequence_length"):
+        if name in preprocessing:
+            try:
+                preprocessing[name] = int(values[name])
+            except ValueError:
+                preprocessing[name] = None
+    if values["tokenizer"]:
+        preprocessing["tokenizer_vocabulary"] = parse_vocabulary(values["tokenizer_vocabulary"])
+        for name in TOKENIZER_SELECTS:
+            preprocessing[name] = values[name] or None
+    parsed.update(preprocessing)
+
     for name in CNN_LIST_MINIMUMS:
         values[name] = submitted.get(name, "")
         if values["network_type"] == "cnn":
@@ -117,7 +138,10 @@ def prepare_network_form(submitted=None):
             except ValueError as exc:
                 errors[name] = str(exc)
     if values["network_type"] == "cnn":
-        for name, message in validate_cnn_arguments(parsed.get("input_shape"), parsed).items():
-            errors.setdefault(name, message)
+        input_errors = validate_cnn_arguments(parsed.get("input_shape"), parsed)
+    else:
+        input_errors = validate_preprocessing(values["network_type"], parsed.get("input_shape"), parsed)
+    for name, message in input_errors.items():
+        errors.setdefault(name, message)
 
     return values, parsed, errors

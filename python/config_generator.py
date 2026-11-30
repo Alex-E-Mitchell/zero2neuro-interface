@@ -2,6 +2,7 @@ from config_rules import (
     ACTIVATION_RULES, DROPOUT_RULES, REGULARIZATION_RULES,
     validate_config_values, validate_required_arguments, validate_cnn_arguments,
 )
+from input_preprocessing import active_preprocessing, validate_preprocessing
 
 
 def validate_hidden_units(units):
@@ -45,9 +46,26 @@ def generate_network_config(
     conv_pool_size=None,
     conv_padding="valid",
     conv_activation="elu",
+    *,
+    tokenizer=False,
+    embedding=False,
+    tokenizer_max_tokens=None,
+    embedding_dimensions=None,
+    tokenizer_standardize=None,
+    tokenizer_split=None,
+    tokenizer_output_sequence_length=None,
+    tokenizer_vocabulary=None,
+    tokenizer_encoding=None,
 ):
     """Generate a small Zero2Neuro-style network configuration string."""
 
+    preprocessing = active_preprocessing({
+        "tokenizer": tokenizer, "embedding": embedding,
+        "tokenizer_max_tokens": tokenizer_max_tokens, "embedding_dimensions": embedding_dimensions,
+        "tokenizer_standardize": tokenizer_standardize, "tokenizer_split": tokenizer_split,
+        "tokenizer_output_sequence_length": tokenizer_output_sequence_length,
+        "tokenizer_vocabulary": tokenizer_vocabulary, "tokenizer_encoding": tokenizer_encoding,
+    })
     cnn_arguments = {
         "conv_number_filters": conv_number_filters,
         "conv_kernel_size": conv_kernel_size,
@@ -75,9 +93,11 @@ def generate_network_config(
         )
 
     if network_type == "cnn":
-        cnn_errors = validate_cnn_arguments(input_shape, cnn_arguments)
-        if cnn_errors:
-            raise ValueError(" ".join(cnn_errors.values()))
+        input_errors = validate_cnn_arguments(input_shape, {**cnn_arguments, **preprocessing})
+    else:
+        input_errors = validate_preprocessing(network_type, input_shape, preprocessing)
+    if input_errors:
+        raise ValueError(" ".join(input_errors.values()))
 
     if not validate_hidden_units(hidden_units):
         raise ValueError("Hidden layer sizes must be positive integers.")
@@ -103,6 +123,14 @@ def generate_network_config(
     # A bare hidden-units option parses as [] with nargs='*'; omitting it gives None.
     lines = [f"--network_type={network_type}", "--input_shape"]
     lines.extend(str(dimension) for dimension in input_shape)
+    for name, value in preprocessing.items():
+        if name in ("tokenizer", "embedding"):
+            lines.append(f"--{name}")
+        elif name == "tokenizer_vocabulary" and value is not None:
+            lines.append("--tokenizer_vocabulary")
+            lines.extend(value)
+        elif value is not None:
+            lines.append(f"--{name}={value}")
     if network_type == "cnn":
         for name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size"):
             lines.append(f"--{name}")

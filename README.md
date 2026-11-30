@@ -22,6 +22,8 @@ The Network page supports Fully Connected and Convolutional Neural Network (CNN)
 Available settings include:
 
 - Input and output shapes
+- Text tokenization and embedding for Fully Connected and 1D CNN models
+- Standalone embedding for Fully Connected integer-sequence inputs
 - Hidden layer sizes and activation functions
 - Batch normalization
 - Dropout and input dropout
@@ -61,7 +63,7 @@ Hidden layers may also be empty. In that case, the generator emits `--number_hid
 
 CNN validation includes matching layer-list lengths and spatial-size checks. The supported CNN options are a subset of the options available in Zero2Neuro.
 
-See [CNN Configuration](docs/CNN_CONFIGURATION.md) for additional details.
+See the [Fully Connected argument and preprocessing guide](docs/NETWORK_INPUTS.md) and [CNN Configuration](docs/CNN_CONFIGURATION.md).
 
 ### Data Configuration
 

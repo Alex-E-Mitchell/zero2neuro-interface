@@ -53,8 +53,9 @@
                             i
                             <span class="tooltip">
                                 Dimensions of each input example.
-                                <span id="fc-input-help"{% if selected_network_type != 'fully_connected' %} hidden{% endif %}>For Fully Connected networks, enter exactly one positive integer, such as 34.</span>
-                                <span id="cnn-input-help"{% if selected_network_type != 'cnn' %} hidden{% endif %}>For CNNs, include spatial dimensions followed by channels: 100, 2 for a sequence with two features, or 128, 128, 3 for an RGB image. Do not include the batch size.</span>
+                                <span id="fc-input-help"{% if selected_network_type != 'fully_connected' or values.tokenizer %} hidden{% endif %}>For Fully Connected networks, enter exactly one positive integer, such as 34. For embedded integer inputs, this is the sequence length.</span>
+                                <span id="token-input-help"{% if not values.tokenizer %} hidden{% endif %}>For tokenized text, enter 1 for one string per example.</span>
+                                <span id="cnn-input-help"{% if selected_network_type != 'cnn' or values.tokenizer %} hidden{% endif %}>For numeric CNNs, include spatial dimensions followed by channels: 100, 2 for a sequence with two features, or 128, 128, 3 for an RGB image. Do not include the batch size.</span>
                             </span>
                         </button>
                     </div>
@@ -108,6 +109,7 @@
                     <input type="number" id="dropout_input" name="dropout_input" min="0" max="0.9999999999999999" step="any"
                            placeholder="e.g. 0.2 (20%)" value="{{ request.form.get('dropout_input', '') }}">
                 </div>
+                {% include "network_preprocessing.html" %}
             </section>
 
             {# Hidden CNN values are retained on FC POSTs and ignored by its generator. #}

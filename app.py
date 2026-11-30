@@ -17,6 +17,7 @@ from config_rules import (
     validate_config_values,
 )
 from network_form import SELECT_FIELDS, prepare_network_form
+from input_preprocessing import TOKENIZER_SELECTS
 from data_page import register_data_page
 from review_page import register_review_page
 from experiment_page import register_experiment_page
@@ -97,6 +98,7 @@ def network():
         errors=errors,
         values=values,
         select_fields=SELECT_FIELDS,
+        tokenizer_selects=TOKENIZER_SELECTS,
         selected_network_type=selected_network_type,
     )
 
