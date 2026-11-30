@@ -10,7 +10,7 @@ const script = fs.readFileSync(path.join(__dirname, "../../static/network_select
 
 function page(initialType, includeResult = true) {
     const elements = Object.fromEntries([
-        "network_type", "fully-connected-fields", "cnn-fields", "cnn-status", "generate-button",
+        "network_type", "fully-connected-fields", "cnn-fields", "generate-button",
         "input_shape", "output_shape", "fc-input-help", "cnn-input-help",
         "tokenizer", "embedding", "standalone-embedding", "embedding-fields", "tokenizer-fields",
         "cnn-embedding-help", "token-input-help", "tokenizer_max_tokens",
@@ -157,7 +157,7 @@ function assertMode(elements, isFullyConnected) {
     assert.equal(elements["fully-connected-fields"].hidden, false);
     assert.equal(elements["fully-connected-fields"].disabled, false);
     assert.equal(elements["cnn-fields"].hidden, isFullyConnected);
-    assert.equal(elements["cnn-status"].hidden, isFullyConnected);
+    assert.equal(elements["cnn-lists-help"].hidden, isFullyConnected);
     // Hidden CNN draft values are submitted with FC forms, so an error does not erase them.
     assert.equal(elements["cnn-fields"].disabled, false);
     assert.equal(elements["generate-button"].disabled, false);
@@ -200,7 +200,7 @@ test("crafted unknown client selection cannot enable generation", () => {
     assert.equal(view.elements["generate-button"].disabled, true);
     assert.equal(view.elements["fully-connected-fields"].disabled, true);
     assert.equal(view.elements["cnn-fields"].hidden, true);
-    assert.equal(view.elements["cnn-status"].hidden, true);
+    assert.equal(view.elements["cnn-lists-help"].hidden, true);
 });
 
 test("CNN draft and multidimensional input survive switching to FC and back", () => {

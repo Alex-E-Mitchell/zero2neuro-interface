@@ -106,6 +106,61 @@ def test_forms_to_review_and_downloaded_zip(page, tmp_path, cnn):
             assert archive.read(name).decode().strip() == content.strip()
 
 
+@pytest.mark.parametrize('architecture', ['fully_connected', 'cnn', 'rnn', 'unet'])
+def test_network_submission_scrolls_to_preview_or_first_invalid_field(page, app_url, architecture):
+    page.emulate_media(reduced_motion='reduce')
+    page.add_init_script('''
+        window.scrollTargets = [];
+        const scrollIntoView = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (options) {
+            window.scrollTargets.push(this.id);
+            return scrollIntoView.call(this, options);
+        };
+        document.addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style');
+            style.textContent = '.page-navigation { position: fixed; top: 0; z-index: 10; }';
+            document.head.append(style);
+        });
+    ''')
+    page.goto(app_url)
+    assert page.evaluate('window.scrollTargets') == []
+
+    fill_network(page, cnn=architecture == 'cnn')
+    page.locator('#network_type').select_option(architecture)
+    if architecture == 'rnn':
+        page.locator('#input_shape').fill('12, 2')
+        page.locator('#rnn_type').select_option('gru')
+        page.locator('#rnn_filters').fill('4')
+    if architecture == 'unet':
+        page.locator('#input_shape').fill('12, 1')
+        page.locator('#unet_number_filters').fill('4')
+        page.locator('#unet_kernel_size').fill('1')
+        page.locator('#unet_pool_size').fill('0')
+    assert page.evaluate('window.scrollTargets') == []
+
+    generate(page)
+    preview = page.locator('#generated-config')
+    expect(preview).to_be_in_viewport()
+    assert page.evaluate('window.scrollTargets') == ['generated-config']
+    header_bottom = page.locator('.page-navigation').evaluate('(nav) => nav.getBoundingClientRect().bottom')
+    assert preview.bounding_box()['y'] >= header_bottom
+
+    page.reload()
+    assert page.evaluate('window.scrollTargets') == []
+
+    page.locator('#input_shape').fill('0')
+    page.locator('#output_shape').fill('0')
+    generate(page)
+    expect(page.locator('#input_shape')).to_be_focused()
+    expect(page.locator('#input_shape-error')).to_be_in_viewport()
+    assert page.evaluate('window.scrollTargets') == ['input_shape']
+
+    page.goto(app_url)
+    expect(page.locator('#network_type')).to_have_value(architecture)
+    expect(page.locator('#input_shape')).to_have_value('0')
+    assert page.evaluate('window.scrollTargets') == []
+
+
 def test_network_error_correction_preserves_saved_configuration(page):
     fill_network(page)
     generate(page)
@@ -213,6 +268,50 @@ def test_data_dynamic_fields_and_error_correction(page):
     generate(page)
     expect(page.locator('#config-text')).to_contain_text('--data_n_folds=3')
     expect(page.locator('.error-message')).to_have_count(0)
+
+
+def test_data_submission_scrolls_to_preview_or_error_summary(page):
+    page.add_init_script('''
+        window.dataScrollTargets = [];
+        const scrollIntoView = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (options) {
+            window.dataScrollTargets.push(this.id);
+            return scrollIntoView.call(this, options);
+        };
+        document.addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style');
+            style.textContent = '.page-navigation { position: sticky; top: 0; z-index: 10; }';
+            document.head.append(style);
+        });
+    ''')
+    navigate(page, 'Data')
+    assert page.evaluate('window.dataScrollTargets') == []
+    fill_data(page)
+
+    outputs = page.locator('#data_outputs')
+    outputs.fill('-bad')
+    generate(page)
+    error = page.locator('#form-errors')
+    expect(error).to_be_focused()
+    expect(error).to_be_in_viewport()
+    assert page.evaluate('window.dataScrollTargets') == ['form-errors']
+    page.reload()
+    assert page.evaluate('window.dataScrollTargets') == []
+
+    outputs.fill('Out 0')
+    generate(page)
+    preview = page.locator('#generated-config')
+    expect(preview).to_be_in_viewport()
+    assert page.evaluate('window.dataScrollTargets') == ['generated-config']
+    header_bottom = page.locator('.page-navigation').evaluate('(nav) => nav.getBoundingClientRect().bottom')
+    assert preview.bounding_box()['y'] >= header_bottom
+    page.reload()
+    assert page.evaluate('window.dataScrollTargets') == []
+
+    navigate(page, 'Network')
+    navigate(page, 'Data')
+    expect(outputs).to_have_value('Out 0')
+    assert page.evaluate('window.dataScrollTargets') == []
 
 
 def test_experiment_early_stopping_and_error_correction(page):

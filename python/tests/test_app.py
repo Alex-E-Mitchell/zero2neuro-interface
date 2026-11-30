@@ -321,7 +321,6 @@ class TestNetworkForm(unittest.TestCase):
         self.assertIn('value="fully_connected"', page)
         self.assertIn('value="cnn"', page)
         self.assertIn('value="fully_connected" selected', page)
-        self.assertIn('id="cnn-status" role="status" hidden', page)
         self.assertIn('id="cnn-fields" hidden', page)
         fieldset = re.search(r'<fieldset[^>]*id="fully-connected-fields"[^>]*>', page).group()
         self.assertNotIn("hidden", fieldset)
@@ -329,11 +328,15 @@ class TestNetworkForm(unittest.TestCase):
         self.assertIn("/static/network_selector.js", page)
 
     def test_network_type_section_nesting(self):
-        page = self.client.get("/").get_data(as_text=True)
-        first_section = re.search(r'<section[^>]*>(.*?)</section>', page, re.DOTALL).group(1)
-        self.assertIn("Network Type", first_section)
-        self.assertIn('name="network_type"', first_section)
-        self.assertEqual(len(re.findall(r'<section\b', page)), page.count("</section>"))
+        for architecture in ("fully_connected", "cnn", "rnn", "unet"):
+            with self.subTest(architecture=architecture):
+                page = self.client.post("/", data={"network_type": architecture}).get_data(as_text=True)
+                form = re.search(r'<form\b[^>]*>(.*?)</form>', page, re.DOTALL).group(1)
+                sections = re.findall(r'<section\b[^>]*>(.*?)</section>', form, re.DOTALL)
+                self.assertIn("<h2>Network Type</h2>", sections[0])
+                self.assertIn('name="network_type"', sections[0])
+                self.assertIn("<h2>Input</h2>", sections[1])
+                self.assertEqual(len(re.findall(r'<section\b', page)), page.count("</section>"))
 
     def test_input_and_fully_connected_field_organization(self):
         page = self.client.get("/").get_data(as_text=True)
@@ -363,7 +366,6 @@ class TestNetworkForm(unittest.TestCase):
                 self.assertNotIn("under development", page)
                 self.assertIn('value="cnn" selected', page)
                 self.assertNotIn('id="fully-connected-fields" hidden disabled', page)
-                self.assertNotIn('id="cnn-status" role="status" hidden', page)
                 cnn_fields = re.search(r'<(?:fieldset|section)[^>]*id="cnn-fields"[^>]*>', page).group()
                 self.assertNotIn("hidden", cnn_fields)
                 self.assertNotIn("disabled", cnn_fields)
@@ -395,6 +397,7 @@ class TestNetworkForm(unittest.TestCase):
         self.assertIn('value="elu" selected', fields)
         self.assertIn("0 skips pooling", fields)
         self.assertIn("same number of layers", fields)
+        self.assertIn("global max pooling and optional dense layers", fields)
 
     def test_cnn_values_preserved_and_ignored_for_fc(self):
         draft = dict(input_shape="128, 128, 3", conv_number_filters="8, 16",

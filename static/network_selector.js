@@ -1,7 +1,6 @@
 const networkType = document.getElementById("network_type");
 const fullyConnectedFields = document.getElementById("fully-connected-fields");
 const cnnFields = document.getElementById("cnn-fields");
-const cnnStatus = document.getElementById("cnn-status");
 const generateButton = document.getElementById("generate-button");
 const tokenizer = document.getElementById("tokenizer");
 const embedding = document.getElementById("embedding");
@@ -38,7 +37,6 @@ function updateNetworkType() {
     fullyConnectedFields.disabled = !isSupported;
     // Hidden controls retain their values for browser drafts and POST re-renders.
     cnnFields.hidden = !(isCnn || isRnn || isUnet);
-    cnnStatus.hidden = !isCnn;
     document.getElementById("rnn-fields").hidden = !isRnn;
     document.getElementById("reverse-time-setting").hidden = !isRnn;
     document.getElementById("input-normalization-setting").hidden = isRnn || isUnet;
