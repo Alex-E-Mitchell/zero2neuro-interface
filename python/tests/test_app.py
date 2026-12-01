@@ -16,6 +16,8 @@ class TestNetworkForm(unittest.TestCase):
         self.fields = dict(network_type="fully_connected", input_shape="34", hidden_units="64, 32",
                            hidden_activation="elu", output_shape="10, 20",
                            output_activation="linear")
+        self.cnn_fields = dict(self.fields, network_type="cnn", input_shape="32, 32, 3",
+                               conv_number_filters="8", conv_kernel_size="3", conv_pool_size="0")
 
     def test_form_and_copy_controls(self):
         page = self.client.get("/").get_data(as_text=True)
@@ -272,22 +274,28 @@ class TestNetworkForm(unittest.TestCase):
         from config_rules import ACTIVATION_CHOICES
 
         page = self.client.get("/").get_data(as_text=True)
-        for name, choices in ACTIVATION_CHOICES.items():
+        for name, default in (("hidden_activation", "elu"), ("output_activation", "elup1"),
+                              ("conv_activation", "elu")):
             select = re.search(r'<select[^>]*name="' + name + r'"[^>]*>(.*?)</select>', page, re.DOTALL).group(1)
-            self.assertEqual(tuple(re.findall(r'<option value="([^"]+)"', select)), choices)
-            for choice in choices:
+            options = re.findall(r'<option value="([^"]+)"(?: selected)?>([^<]+)</option>', select)
+            self.assertEqual(tuple(options), ACTIVATION_CHOICES)
+            self.assertIn(f'<option value="{default}" selected>', select)
+            fields = self.cnn_fields if name == "conv_activation" else self.fields
+            for choice, _ in ACTIVATION_CHOICES:
                 with self.subTest(argument=name, choice=choice):
-                    result = self.client.post("/", data=dict(self.fields, **{name: choice})).get_data(as_text=True)
+                    result = self.client.post("/", data=dict(fields, **{name: choice})).get_data(as_text=True)
                     self.assertNotIn('class="error-message"', result)
-                    self.assertIn(f"--{name}={choice}", result)
+                    self.assertIn(f"--{name}={choice}\n", result)
 
     def test_crafted_activation_submissions_rejected(self):
-        for name in ("hidden_activation", "output_activation"):
-            for value in ("unsupported", "", " ", "ReLU", "relu\n--dropout=0.2"):
+        for name in ("hidden_activation", "output_activation", "conv_activation"):
+            fields = self.cnn_fields if name == "conv_activation" else self.fields
+            for value in ("threshold", "get", "deserialize", "serialize", "glu", "unsupported",
+                          "", " ", "ReLU", "relu\n--dropout=0.2"):
                 with self.subTest(argument=name, value=value):
-                    page = self.client.post("/", data=dict(self.fields, **{name: value})).get_data(as_text=True)
+                    page = self.client.post("/", data=dict(fields, **{name: value})).get_data(as_text=True)
                     self.assertIn('class="error-message"', page)
-                    self.assertIn(name, page.split('class="error-message"')[1])
+                    self.assertIn(f'id="{name}-error"', page)
                     self.assertNotIn('id="config-text"', page)
 
     def test_invalid_submissions(self):
@@ -313,7 +321,6 @@ class TestNetworkForm(unittest.TestCase):
         self.assertIn('value="fully_connected"', page)
         self.assertIn('value="cnn"', page)
         self.assertIn('value="fully_connected" selected', page)
-        self.assertIn('id="cnn-status" role="status" hidden', page)
         self.assertIn('id="cnn-fields" hidden', page)
         fieldset = re.search(r'<fieldset[^>]*id="fully-connected-fields"[^>]*>', page).group()
         self.assertNotIn("hidden", fieldset)
@@ -321,11 +328,28 @@ class TestNetworkForm(unittest.TestCase):
         self.assertIn("/static/network_selector.js", page)
 
     def test_network_type_section_nesting(self):
+        for architecture in ("fully_connected", "cnn", "rnn", "unet"):
+            with self.subTest(architecture=architecture):
+                page = self.client.post("/", data={"network_type": architecture}).get_data(as_text=True)
+                form = re.search(r'<form\b[^>]*>(.*?)</form>', page, re.DOTALL).group(1)
+                sections = re.findall(r'<section\b[^>]*>(.*?)</section>', form, re.DOTALL)
+                self.assertIn("<h2>Network Type</h2>", sections[0])
+                self.assertIn('name="network_type"', sections[0])
+                self.assertIn("<h2>Input</h2>", sections[1])
+                self.assertEqual(len(re.findall(r'<section\b', page)), page.count("</section>"))
+
+    def test_input_and_fully_connected_field_organization(self):
         page = self.client.get("/").get_data(as_text=True)
-        first_section = re.search(r'<section[^>]*>(.*?)</section>', page, re.DOTALL).group(1)
-        self.assertIn("Network Type", first_section)
-        self.assertIn('name="network_type"', first_section)
-        self.assertEqual(len(re.findall(r'<section\b', page)), page.count("</section>"))
+        sections = re.findall(r'<section\b[^>]*>(.*?)</section>', page, re.DOTALL)
+        inputs = next(section for section in sections if "<h2>Input</h2>" in section)
+        dense = re.search(r'<fieldset[^>]*id="fully-connected-fields"[^>]*>(.*?)</fieldset>',
+                          page, re.DOTALL).group(1)
+        input_names = re.findall(r'<input[^>]*name="([^"]+)"', inputs)
+        self.assertEqual(input_names[:4], ["input_shape", "batch_normalization",
+                                           "batch_normalization_input", "dropout_input"])
+        dense_names = re.findall(r'<input[^>]*name="([^"]+)"', dense)
+        self.assertIn("dropout", dense_names)
+        self.assertTrue(set(input_names).isdisjoint(dense_names))
 
     def test_incomplete_cnn_rejected_before_generation(self):
         cases = (
@@ -342,8 +366,7 @@ class TestNetworkForm(unittest.TestCase):
                 self.assertNotIn("under development", page)
                 self.assertIn('value="cnn" selected', page)
                 self.assertNotIn('id="fully-connected-fields" hidden disabled', page)
-                self.assertNotIn('id="cnn-status" role="status" hidden', page)
-                cnn_fields = re.search(r'<fieldset[^>]*id="cnn-fields"[^>]*>', page).group()
+                cnn_fields = re.search(r'<(?:fieldset|section)[^>]*id="cnn-fields"[^>]*>', page).group()
                 self.assertNotIn("hidden", cnn_fields)
                 self.assertNotIn("disabled", cnn_fields)
                 self.assertNotIn('id="generate-button" disabled', page)
@@ -358,10 +381,11 @@ class TestNetworkForm(unittest.TestCase):
         from config_rules import NETWORK_ARCHITECTURES
 
         page = self.client.get("/").get_data(as_text=True)
-        fields = re.search(r'<fieldset[^>]*id="cnn-fields"[^>]*>(.*?)</fieldset>', page, re.DOTALL).group(1)
+        fields = re.search(r'<(?:fieldset|section)[^>]*id="cnn-fields"[^>]*>(.*?)</(?:fieldset|section)>', page, re.DOTALL).group(1)
         names = re.findall(r'<(?:input|select)[^>]*name="([^"]+)"', fields)
         self.assertEqual(set(names), {"conv_number_filters", "conv_kernel_size", "conv_pool_size",
-                                     "conv_padding", "conv_activation"})
+                                     "conv_padding", "conv_activation", "conv_pool_average_size",
+                                     "conv_strides", "conv_batch_normalization", "spatial_dropout"})
         rules = NETWORK_ARCHITECTURES["cnn"]
         self.assertTrue(set(names) <= rules["required"] | rules["optional"])
         for name in ("conv_number_filters", "conv_kernel_size", "conv_pool_size"):
@@ -373,6 +397,7 @@ class TestNetworkForm(unittest.TestCase):
         self.assertIn('value="elu" selected', fields)
         self.assertIn("0 skips pooling", fields)
         self.assertIn("same number of layers", fields)
+        self.assertIn("global max pooling and optional dense layers", fields)
 
     def test_cnn_values_preserved_and_ignored_for_fc(self):
         draft = dict(input_shape="128, 128, 3", conv_number_filters="8, 16",

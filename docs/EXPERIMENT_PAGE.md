@@ -15,6 +15,12 @@ Names and defaults were verified against Zero2Neuro v0.11.4, commit
 - The breast-cancer and iris experiment examples supply the classification choices.
 
 The dropdowns are a small supported subset, not an exhaustive Keras catalog.
+Supported losses are MSE (`mse`), MAE (`mae`), binary cross-entropy, and sparse
+categorical cross-entropy. MAE measures the average absolute prediction error
+for numeric targets and is independent of the optional MAE reporting metric.
+The upstream parser accepts `--loss=mae` and passes the loss name to the network
+builder. See [Keras regression losses](https://keras.io/api/losses/regression_losses/).
+
 Defaults match upstream: MSE loss, no extra metrics, learning rate 0.0001,
 100 epochs, early stopping off, monitor `loss`, patience 20, minimum delta 0.01.
 The interface requires a file-friendly experiment name, positive finite learning

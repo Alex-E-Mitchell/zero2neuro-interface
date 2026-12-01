@@ -59,6 +59,12 @@ class TestConfigGenerator(unittest.TestCase):
                          if line.startswith("--batch_normalization")]
                 self.assertEqual(flags, expected_flags)
 
+    def test_normalization_flags_reject_non_boolean_values(self):
+        for name in ("batch_normalization", "batch_normalization_input"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
+                generate_network_config("fully_connected", [34], [], "elu", [1], "linear",
+                                        **{name: "False"})
+
     def test_dropout_output(self):
         for value in (0, 0.0, 0.2, 0.999, 0.9999999999999999):
             with self.subTest(dropout=value):

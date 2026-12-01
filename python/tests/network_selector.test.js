@@ -10,9 +10,22 @@ const script = fs.readFileSync(path.join(__dirname, "../../static/network_select
 
 function page(initialType, includeResult = true) {
     const elements = Object.fromEntries([
-        "network_type", "fully-connected-fields", "cnn-fields", "cnn-status", "generate-button",
+        "network_type", "fully-connected-fields", "cnn-fields", "generate-button",
         "input_shape", "output_shape", "fc-input-help", "cnn-input-help",
+        "tokenizer", "embedding", "standalone-embedding", "embedding-fields", "tokenizer-fields",
+        "cnn-embedding-help", "token-input-help", "tokenizer_max_tokens",
         "conv_number_filters", "conv_kernel_size", "conv_pool_size", "conv_padding", "conv_activation",
+        "rnn-fields", "rnn-input-help", "rnn-output-help", "rnn_type", "rnn_convolution", "rnn_pool_average_last",
+        "reverse-time-setting", "input-normalization-setting", "input-dropout-setting",
+        "cnn-settings-title", "cnn-lists-help", "rnn-modules-title", "rnn-lists-help",
+        "convolution-lists", "convolution-activation-setting", "convolution-padding-setting",
+        "unet_refinement", "output_activation", "inactive_output_activation",
+        "input-preprocessing-settings", "unet-fields", "unet-decoder-title", "unet-refinement-help",
+        "unet-padding-label", "unet-decoder-help", "unet-regularization-title", "unet-regularization-help",
+        "unet-input-help", "unet-output-help", "batch-normalization-setting", "convolution-average-setting",
+        "convolution-strides-setting", "conv-padding-label", "dense-settings-title", "dense-settings-help",
+        "dense-units-setting", "dense-activation-setting", "dense-dropout-setting",
+        "unet_number_filters", "unet_kernel_size", "unet_pool_size",
     ].map(id => [id, { hidden: false, disabled: false, required: false }]));
     elements.network_type.value = initialType;
     elements.input_shape.value = "34";
@@ -22,6 +35,10 @@ function page(initialType, includeResult = true) {
     elements.conv_pool_size.value = "0, 2";
     elements.conv_padding.value = "same";
     elements.conv_activation.value = "relu";
+    const eluOption = {};
+    elements.output_activation.querySelector = () => eluOption;
+    elements.output_activation.value = initialType === "unet" ? "linear" : "elup1";
+    elements.inactive_output_activation.value = "";
     // Child controls retain their values when their fieldset is hidden/disabled.
     const hiddenUnits = { value: "64, 32" };
     const normalization = { checked: true };
@@ -30,23 +47,117 @@ function page(initialType, includeResult = true) {
         elements["generated-config"] = { hidden: false };
         elements["form-errors"] = { hidden: false };    
     }
-    let change;
-    elements.network_type.addEventListener = (event, callback) => {
-        assert.equal(event, "change");
-        change = callback;
+    const changes = {};
+    elements.rnn_pool_average_last.value = "";
+    elements.rnn_pool_average_last.addEventListener = (event, callback) => {
+        assert.equal(event, "input");
+        changes.pool = callback;
     };
+    elements.conv_number_filters.addEventListener = (event, callback) => {
+        assert.equal(event, "input");
+        changes.filters = callback;
+    };
+    for (const id of ["network_type", "embedding", "tokenizer", "rnn_convolution", "unet_refinement"]) {
+        elements[id].checked = false;
+        elements[id].addEventListener = (event, callback) => {
+            assert.equal(event, "change");
+            changes[id] = callback;
+        };
+    }
     vm.runInNewContext(script, { document: { getElementById: id => elements[id] ?? null } });
-    return { elements, hiddenUnits, normalization, select(type) {
+    return { elements, eluOption, hiddenUnits, normalization, filters(value) {
+        elements.conv_number_filters.value = value;
+        changes.filters();
+    }, pool(value) {
+        elements.rnn_pool_average_last.value = value;
+        changes.pool();
+    }, toggle(id, checked) {
+        elements[id].checked = checked;
+        changes[id]();
+    }, select(type) {
         elements.network_type.value = type;
-        change();
+        changes.network_type();
     } };
 }
+
+test("U-Net preserves per-mode activation, refinement and hidden preprocessing drafts", () => {
+    const { elements, eluOption, select, toggle } = page("fully_connected");
+    toggle("tokenizer", true);
+    select("unet");
+    assert.equal(elements["unet-fields"].hidden, false);
+    assert.equal(elements["input-preprocessing-settings"].hidden, true);
+    assert.equal(elements["dense-units-setting"].hidden, true);
+    assert.equal(elements["convolution-padding-setting"].hidden, false);
+    assert.equal(elements["convolution-lists"].hidden, true);
+    assert.equal(elements.output_activation.value, "linear");
+    assert.equal(eluOption.disabled, true);
+    elements.output_activation.value = "softmax";
+    toggle("unet_refinement", true);
+    assert.equal(elements["convolution-lists"].hidden, false);
+    assert.equal(elements["convolution-strides-setting"].hidden, true);
+    assert.equal(elements["convolution-average-setting"].hidden, true);
+    select("rnn");
+    assert.equal(elements.output_activation.value, "elup1");
+    assert.equal(eluOption.disabled, false);
+    assert.equal(elements.tokenizer.checked, true);
+    assert.equal(elements["unet-fields"].hidden, true);
+    select("unet");
+    assert.equal(elements.output_activation.value, "softmax");
+    assert.equal(elements["convolution-lists"].hidden, false);
+});
+
+test("RNN switches module visibility and shares padding with final pooling", () => {
+    const { elements, filters, pool, select, toggle } = page("rnn");
+    assert.equal(elements["rnn-fields"].hidden, false);
+    assert.equal(elements["input-dropout-setting"].hidden, true);
+    assert.equal(elements["convolution-lists"].hidden, true);
+    assert.equal(elements["convolution-padding-setting"].hidden, true);
+    pool("2");
+    assert.equal(elements["convolution-padding-setting"].hidden, false);
+    toggle("rnn_convolution", true);
+    assert.equal(elements["convolution-lists"].hidden, false);
+    assert.equal(elements.rnn_type.required, true);
+    assert.equal(elements.conv_kernel_size.required, true);
+    filters("");
+    assert.equal(elements.conv_kernel_size.required, false);
+    toggle("embedding", true);
+    assert.equal(elements.input_shape.placeholder, "e.g. 20 (sequence length)");
+    select("cnn");
+    assert.equal(elements["rnn-fields"].hidden, true);
+    assert.equal(elements.rnn_type.required, false);
+    assert.equal(elements.conv_kernel_size.required, true);
+    assert.equal(elements["input-dropout-setting"].hidden, false);
+    assert.equal(elements.embedding.disabled, true);
+    select("rnn");
+    assert.equal(elements["convolution-lists"].hidden, false);
+    assert.equal(elements["embedding-fields"].hidden, false);
+});
+
+test("preprocessing controls follow tokenizer, standalone embedding and network type", () => {
+    const { elements, toggle, select } = page("fully_connected");
+    assert.equal(elements["tokenizer-fields"].disabled, true);
+    assert.equal(elements["embedding-fields"].disabled, true);
+    toggle("embedding", true);
+    assert.equal(elements["embedding-fields"].disabled, false);
+    select("cnn");
+    assert.equal(elements.embedding.disabled, true);
+    assert.equal(elements["embedding-fields"].disabled, true);
+    toggle("tokenizer", true);
+    assert.equal(elements["tokenizer-fields"].hidden, false);
+    assert.equal(elements["embedding-fields"].disabled, false);
+    assert.equal(elements.tokenizer_max_tokens.min, "3");
+    toggle("tokenizer", false);
+    select("fully_connected");
+    assert.equal(elements.embedding.checked, true);
+    assert.equal(elements["embedding-fields"].hidden, false);
+    assert.equal(elements.tokenizer_max_tokens.min, "1");
+});
 
 function assertMode(elements, isFullyConnected) {
     assert.equal(elements["fully-connected-fields"].hidden, false);
     assert.equal(elements["fully-connected-fields"].disabled, false);
     assert.equal(elements["cnn-fields"].hidden, isFullyConnected);
-    assert.equal(elements["cnn-status"].hidden, isFullyConnected);
+    assert.equal(elements["cnn-lists-help"].hidden, isFullyConnected);
     // Hidden CNN draft values are submitted with FC forms, so an error does not erase them.
     assert.equal(elements["cnn-fields"].disabled, false);
     assert.equal(elements["generate-button"].disabled, false);
@@ -89,7 +200,7 @@ test("crafted unknown client selection cannot enable generation", () => {
     assert.equal(view.elements["generate-button"].disabled, true);
     assert.equal(view.elements["fully-connected-fields"].disabled, true);
     assert.equal(view.elements["cnn-fields"].hidden, true);
-    assert.equal(view.elements["cnn-status"].hidden, true);
+    assert.equal(view.elements["cnn-lists-help"].hidden, true);
 });
 
 test("CNN draft and multidimensional input survive switching to FC and back", () => {

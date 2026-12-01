@@ -18,3 +18,13 @@ java/target/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local XOR training setup and run outputs
+.xor-runtime/
+.xor-venv/
+xor-runs/
+
+# Browser test dependencies and generated failure evidence
+.test-deps/
+test-results/
+.pytest_cache/

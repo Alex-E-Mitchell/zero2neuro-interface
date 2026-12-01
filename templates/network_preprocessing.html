@@ -1,0 +1,62 @@
+{% macro size_input(name, label, minimum, help) %}
+<div class="form-group">
+    <label for="{{ name }}">{{ label }}</label>
+    <input type="number" id="{{ name }}" name="{{ name }}" min="{{ minimum }}" step="1"
+           value="{{ values[name] }}" required aria-describedby="{{ name }}-help{% if name in errors %} {{ name }}-error{% endif %}"
+           {% if name in errors %}aria-invalid="true"{% endif %}>
+    <p id="{{ name }}-help">{{ help }}</p>
+    {{ field_error(name, errors) }}
+</div>
+{% endmacro %}
+
+<div class="form-group checkbox-group">
+    <div class="checkbox-row">
+        <input type="checkbox" id="tokenizer" name="tokenizer"{% if values.tokenizer %} checked{% endif %}
+               aria-controls="tokenizer-fields embedding-fields" {{ error_attributes("tokenizer", errors) }}>
+        <label for="tokenizer">Tokenize text input</label>
+    </div>
+    <p>Enter an Input Shape of 1 for one string per example. Tokenization includes embedding.</p>
+    {{ field_error("tokenizer", errors) }}
+</div>
+{% set standalone = not values.tokenizer and selected_network_type != 'cnn' %}
+<div class="form-group checkbox-group" id="standalone-embedding"{% if not standalone %} hidden{% endif %}>
+    <div class="checkbox-row">
+        <input type="checkbox" id="embedding" name="embedding"{% if values.embedding %} checked{% endif %}
+               {% if not standalone %}disabled{% endif %} aria-controls="embedding-fields">
+        <label for="embedding">Embed integer sequences</label>
+    </div>
+    <p>Enter the number of token IDs per example in Input Shape.</p>
+</div>
+<p id="cnn-embedding-help"{% if selected_network_type != 'cnn' or values.tokenizer %} hidden{% endif %}>The CNN builder supports embedding through text tokenization.</p>
+
+{% set embedded = values.tokenizer or (standalone and values.embedding) %}
+<fieldset class="preprocessing-fields" id="embedding-fields" aria-label="Embedding settings"{% if not embedded %} hidden disabled{% endif %}>
+    {{ size_input("tokenizer_max_tokens", "Maximum tokens", 3 if values.tokenizer else 1,
+                  "Number of token IDs the embedding can represent. Text needs at least three slots: padding, unknown tokens, and at least one vocabulary entry.") }}
+    {{ size_input("embedding_dimensions", "Embedding dimensions", 1, "Number of learned features per token.") }}
+</fieldset>
+<fieldset class="preprocessing-fields" id="tokenizer-fields" aria-label="Tokenizer settings"{% if not values.tokenizer %} hidden disabled{% endif %}>
+    {{ size_input("tokenizer_output_sequence_length", "Output sequence length", 1, "Number of tokens per example after padding or truncation. CNN and recurrent modules operate along this sequence.") }}
+    {% for name, label in (("tokenizer_standardize", "Text standardization"), ("tokenizer_split", "Split text by"), ("tokenizer_encoding", "Character encoding")) %}
+    <div class="form-group">
+        <label for="{{ name }}">{{ label }}</label>
+        <select id="{{ name }}" name="{{ name }}" {{ error_attributes(name, errors) }}>
+            {% for value, title in tokenizer_selects[name] %}
+            <option value="{{ value }}"{% if values[name] == value %} selected{% endif %}>{{ title }}</option>
+            {% endfor %}
+        </select>
+        {% if name == "tokenizer_encoding" %}
+        <p>For non-ASCII Latin-1 text, use whitespace splitting and a learned vocabulary. Use UTF-16 only for a single encoded word per input with these same settings.</p>
+        {% endif %}
+        {{ field_error(name, errors) }}
+    </div>
+    {% endfor %}
+    <div class="form-group">
+        <label for="tokenizer_vocabulary">Vocabulary (optional)</label>
+        <textarea id="tokenizer_vocabulary" name="tokenizer_vocabulary" rows="4" placeholder="apple&#10;pear"
+                  aria-describedby="vocabulary-help{% if 'tokenizer_vocabulary' in errors %} tokenizer_vocabulary-error{% endif %}"
+                  {% if 'tokenizer_vocabulary' in errors %}aria-invalid="true"{% endif %}>{{ values.tokenizer_vocabulary }}</textarea>
+        <p id="vocabulary-help">Enter one token per line in the desired order, or leave blank to learn from training data. Leading and internal spaces count. A # starts a comment.</p>
+        {{ field_error("tokenizer_vocabulary", errors) }}
+    </div>
+</fieldset>
