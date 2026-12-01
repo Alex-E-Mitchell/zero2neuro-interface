@@ -69,15 +69,16 @@
                         <button type="button" class="info-button" aria-label="About data files">
                             i
                             <span class="tooltip">
-                                The name of each data file, one per line, relative to the data directory.
+                                Enter one data file name per line, relative to the data directory. A file name can be followed by a comma and an integer (for example data_A.csv,0). Group-by-File uses that integer as the file's group.
                             </span>
                         </button>
                     </div>
 
                     <textarea id="data_files" name="data_files" placeholder="e.g. xor_data.csv" required>{{ form.get('data_files', '') }}</textarea>
-                    <p class="field-hint" id="data_files_hint" {% if not split_rule.file_fold_numbers %}hidden{% endif %}>
-                        This split needs a fold number after each file name, like data_A.csv,0 (folds count from 0).
+                    <p class="field-hint" id="data_files_hint">
+                        To use Group-by-File, add a number after each file name, like data_A.csv,0 (groups count from 0).
                     </p>
+                    <p class="field-hint" id="data_files_note" hidden></p>
                 </div>
             </section>
 
@@ -235,6 +236,7 @@
                         {% endfor %}
                     </select>
                     <p class="field-hint" id="data_fold_split_help">{{ split_rule.help }}</p>
+                    <p class="field-hint" id="data_fold_split_lock" hidden></p>
                 </div>
 
                 <div class="form-group" data-requires-option="data_n_folds" {% if 'data_n_folds' not in split_rule.requires %}hidden{% endif %}>
@@ -485,14 +487,46 @@
 
             // Formats can rule out some fold splits (tf-dataset has no random split).
             const splitSelect = document.getElementById("data_fold_split");
+            // Splits that need a number after every file name (Group-by-File) can
+            // only be chosen once the Data Files box has those numbers.
+            const fileLines = value("data_files").split("\n").map(function (line) {
+                return line.trim();
+            }).filter(Boolean);
+            const hasNumbers = fileLines.length > 0 && fileLines.every(function (line) {
+                return /,\s*\d+$/.test(line);
+            });
+            const fileNote = document.getElementById("data_files_note");
+            // Explain why a split is grayed out (Group-by-File without numbers).
+            const lockNote = document.getElementById("data_fold_split_lock");
+            const lockedNames = Array.from(splitSelect.options).filter(function (option) {
+                return (foldSplitRules[option.value] || {}).file_fold_numbers && !hasNumbers;
+            }).map(function (option) { return option.dataset.label || option.text; });
+            lockNote.textContent = lockedNames.length
+                ? lockedNames.join(", ") + " is grayed out until every file in Data Files has a number after it (for example data_A.csv,0)."
+                : "";
+            lockNote.hidden = !lockedNames.length;
             Array.from(splitSelect.options).forEach(function (option) {
-                option.disabled = (format.unsupported_splits || []).includes(option.value);
+                const needsNumbers = !!(foldSplitRules[option.value] || {}).file_fold_numbers;
+                option.disabled = (format.unsupported_splits || []).includes(option.value) ||
+                    (needsNumbers && !hasNumbers);
+                // Put the reason on the grayed-out choice itself.
+                option.dataset.label = option.dataset.label || option.text;
+                option.text = option.dataset.label +
+                    (needsNumbers && !hasNumbers ? " (add a number after each file name)" : "");
             });
             if (splitSelect.options[splitSelect.selectedIndex].disabled) {
+                const lostNumbers = (foldSplitRules[splitSelect.value] || {}).file_fold_numbers && !hasNumbers;
                 // Fall back to the split marked as the default in data_rules.py.
                 splitSelect.value = Object.keys(foldSplitRules).find(function (key) {
                     return foldSplitRules[key].default;
                 });
+                fileNote.textContent = lostNumbers
+                    ? "Group-by-File needs a number after each file name, so the Fold Generator went back to " +
+                      splitSelect.options[splitSelect.selectedIndex].text + "."
+                    : "";
+                fileNote.hidden = !lostNumbers;
+            } else if (hasNumbers) {
+                fileNote.hidden = true;
             }
 
             // Formats can force the data representation (tf-dataset data stays tf-dataset).
@@ -542,7 +576,6 @@
             });
 
             document.getElementById("data_fold_split_help").textContent = split ? split.help : "";
-            document.getElementById("data_files_hint").hidden = !(split && split.file_fold_numbers);
             document.getElementById("data_set_type_help").textContent = setType.help || "";
             document.getElementById("data_format_help").textContent = format.help || "";
             document.getElementById("representation_help").textContent =
@@ -552,6 +585,10 @@
         ["data_fold_split", "data_set_type", "data_format", "representation",
          "tf_cache_mode"].forEach(function (id) {
             document.getElementById(id).addEventListener("change", syncDataForm);
+        });
+        document.getElementById("data_files").addEventListener("input", syncDataForm);
+        document.getElementById("data_fold_split").addEventListener("change", function () {
+            document.getElementById("data_files_note").hidden = true;
         });
         syncDataForm();
 

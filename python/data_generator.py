@@ -53,6 +53,14 @@ def _split_file_and_fold(line):
     return name.strip(), fold_number
 
 
+def _drop_group_number(line):
+    """Remove a trailing ", integer" from a file line (only Group-by-File uses it)."""
+    name, separator, tail = line.rpartition(",")
+    if separator and name.strip() and tail.strip().isdigit():
+        return name.strip()
+    return line
+
+
 def generate_data_config(
     data_format,
     data_files,
@@ -81,7 +89,8 @@ def generate_data_config(
     """Generate Zero2Neuro-style data configuration text.
 
     data_files, data_inputs, and data_outputs are lists of strings. For the
-    group-by-file split, each entry in data_files must be written as file,fold.
+    group-by-file split, each entry in data_files must be written as file,fold. With any other
+    split, a number after a file name is ignored.
     Options that the chosen split, format, set type or representation does not
     use are left out of the file (see OPTIONS in data_rules.py).
 
@@ -225,6 +234,11 @@ def generate_data_config(
     # How many folds will exist, when we can tell (used for the set-type limits).
     known_folds = None
     file_lines = list(data_files)
+    if not split_rule.get("file_fold_numbers"):
+        # A group number after a file name is only used by Group-by-File, so
+        # other splits leave it out instead of writing it into the file name.
+        data_files = [_drop_group_number(line) for line in data_files]
+        file_lines = list(data_files)
     if split_rule.get("file_fold_numbers"):
         pairs = [_split_file_and_fold(line) for line in data_files]
         file_lines = [f"{name},{fold}" for name, fold in pairs]

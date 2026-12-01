@@ -29,6 +29,18 @@ class TestDataPage(unittest.TestCase):
         self.assertIn("tooltip", page)
         self.assertIn("navigator.clipboard.writeText(configText)", page)
 
+    def test_data_files_help_explains_group_numbers(self):
+        page = self.client.get("/data").get_data(as_text=True)
+        self.assertIn("followed by a comma and an integer", page)
+        self.assertIn('id="data_files_hint"', page)
+        self.assertIn('getElementById("data_files").addEventListener("input", syncDataForm)', page)
+
+    def test_group_numbers_are_dropped_for_other_splits_on_the_page(self):
+        self.fields["data_files"] = "a.csv,0\nb.csv,1"
+        page = self.client.post("/data", data=self.fields).get_data(as_text=True)
+        self.assertIn("--data_files", page)
+        self.assertNotIn("a.csv,0", page.split('id="config-text"')[-1])
+
     def test_options_come_from_the_rule_tables(self):
         page = self.client.get("/data").get_data(as_text=True)
         for value in ("tabular", "pickle", "identity", "random", "random-stratify",

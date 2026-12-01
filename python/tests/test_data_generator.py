@@ -60,6 +60,16 @@ class TestGenerateDataConfig(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "file,fold"):
                     generate_data_config(**xor_arguments(data_files=bad, fold_split="group-by-file"))
 
+    def test_group_number_is_ignored_by_other_splits(self):
+        config = generate_data_config(**xor_arguments(data_files=["a.csv,0", "b.csv, 1"]))
+        self.assertIn("--data_files\na.csv\nb.csv\n", config)
+        self.assertNotIn(",0", config)
+        self.assertNotIn(",1", config)
+
+    def test_single_file_with_group_number_uses_plain_file_name(self):
+        config = generate_data_config(**xor_arguments(data_files=["xor.csv,0"]))
+        self.assertIn("--data_file=xor.csv\n", config)
+
     def test_group_by_example_needs_group_column(self):
         config = generate_data_config(**xor_arguments(
             fold_split="group-by-example", data_groups="fold",
