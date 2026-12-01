@@ -552,3 +552,13 @@ Training runs outside the web app; the example does not add a training button.
 See [Browser testing](docs/BROWSER_TESTING.md) for setup and commands to watch
 Chromium fill forms, check errors and navigation, and verify downloaded files.
 These tests use the real Zero2Neuro parser and run separately from XOR training.
+
+## License
+
+Original contributions to this interface are dedicated to the public domain under
+[CC0 1.0 Universal](LICENSE). You may copy, modify, and redistribute that work,
+including for commercial purposes, without requesting permission.
+
+Third-party dependencies, assets, and the separate upstream Zero2Neuro framework
+retain their own licenses. This dedication does not relicense those works or
+grant patent or trademark rights.
