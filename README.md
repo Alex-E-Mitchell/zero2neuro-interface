@@ -6,7 +6,7 @@ This project is developed as part of the CS4273 Capstone course. It provides gui
 
 ## Features
 
-The Flask application currently provides four pages:
+The Flask application currently provides five pages:
 
 | Page | Route | Description |
 |---|---|---|
@@ -14,6 +14,7 @@ The Flask application currently provides four pages:
 | Data | `/data` | Configure dataset formats, columns, and splitting methods |
 | Experiment | `/experiment` | Configure training parameters and evaluation settings |
 | Review | `/review` | Review and download generated configuration files |
+| Information | `/about` | Learn about the application, workflow, and team |
 
 ### Network Configuration
 

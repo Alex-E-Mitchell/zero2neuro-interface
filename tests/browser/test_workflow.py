@@ -633,3 +633,23 @@ def test_mae_loss_preview_and_export(page):
         Path(download.path()).read_text(encoding='utf-8').strip()
         == expected.strip()
     )
+
+def test_information_page_preserves_experiment_draft(page):
+    navigate(page, 'Experiment')
+    page.get_by_label('Experiment Name', exact=True).fill('information-demo')
+
+    navigate(page, 'Information')
+    expect(
+        page.get_by_role('heading', name='About the Interface')
+    ).to_be_visible()
+    expect(
+        page.get_by_role('heading', name='Who we are')
+    ).to_be_visible()
+
+    page.locator('#page-content').get_by_role(
+        'link', name='Experiment', exact=True
+    ).click()
+
+    expect(
+        page.get_by_label('Experiment Name', exact=True)
+    ).to_have_value('information-demo')

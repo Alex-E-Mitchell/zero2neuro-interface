@@ -21,7 +21,7 @@
         </header>
         <div class="workspace-label"><span class="workspace-indicator" aria-hidden="true"></span> WORKSPACE <span class="workspace-separator">/</span> MODEL SETUP <span class="workspace-separator">/</span> CONFIGURATION FILES</div>
         <nav class="page-navigation" aria-label="Configuration pages">
-            {% for endpoint, label in [('network', 'Network'), ('data', 'Data'), ('experiment', 'Experiment'), ('review', 'Review')] %}
+            {% for endpoint, label in [('network', 'Network'), ('data', 'Data'), ('experiment', 'Experiment'), ('review', 'Review'), ('about', 'Information')] %}
             <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>
                 {{ label }}
             </a>
