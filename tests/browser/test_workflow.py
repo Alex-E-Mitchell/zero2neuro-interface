@@ -634,7 +634,7 @@ def test_mae_loss_preview_and_export(page):
         == expected.strip()
     )
 
-def test_information_page_preserves_experiment_draft(page):
+def test_information_page_preserves_experiment_draft(page, app_url):
     navigate(page, 'Experiment')
     page.get_by_label('Experiment Name', exact=True).fill('information-demo')
 
@@ -645,6 +645,19 @@ def test_information_page_preserves_experiment_draft(page):
     expect(
         page.get_by_role('heading', name='Who we are')
     ).to_be_visible()
+
+    workflow = page.get_by_role('region', name='How the pages fit together')
+    network = workflow.get_by_role('listitem').filter(has_text='Fully Connected')
+    expect(network).to_contain_text('Convolutional Neural Network (CNN)')
+    expect(network).to_contain_text('Recurrent Neural Network (Simple RNN, GRU, or LSTM)')
+    expect(network).to_contain_text('U-Net with optional CNN refinement')
+    expect(network).to_contain_text('Fully Connected, 1D CNN, and RNN configurations can tokenize and embed text')
+    expect(network).to_contain_text('Fully Connected and RNN configurations can also embed sequences of integer token IDs')
+    for label, path in (('Network', '/'), ('Data', '/data'),
+                        ('Experiment', '/experiment'), ('Review', '/review')):
+        link = workflow.get_by_role('link', name=label, exact=True)
+        expect(link).to_have_attribute('href', path)
+        assert page.request.get(app_url + path).ok
 
     page.locator('#page-content').get_by_role(
         'link', name='Experiment', exact=True
