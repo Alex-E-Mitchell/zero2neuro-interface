@@ -6,6 +6,7 @@
 {% block content %}
 {{ error_summary(errors, error) }}
 <form method="POST" novalidate data-draft-key="experiment">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <section class="config-section">
         <div class="section-heading">
             <span class="section-number">01</span>
@@ -115,7 +116,12 @@
 <div class="config-output" id="generated-config" tabindex="-1">
     <div class="config-header">
         <div><div class="output-kicker">GENERATED CONFIGURATION</div><h2>Experiment Settings</h2></div>
-        <button type="button" id="copy-button">Copy Config</button>
+        <div class="config-actions">
+            <button type="button" id="copy-button">Copy Config</button>
+            {% if config_id %}
+            <a id="download-button" href="{{ url_for('download_config', name='experiment', config_id=config_id) }}">Download .txt</a>
+            {% endif %}
+        </div>
     </div>
     <pre id="config-text">{{ config }}</pre>
     <p id="copy-status" role="status" aria-live="polite"></p>

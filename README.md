@@ -10,7 +10,7 @@ The Flask application currently provides five pages:
 
 | Page | Route | Description |
 |---|---|---|
-| Network | `/` | Configure Fully Connected or Convolutional Neural Networks |
+| Network | `/` | Configure Fully Connected, CNN, RNN, and U-Net models |
 | Data | `/data` | Configure dataset formats, columns, and splitting methods |
 | Experiment | `/experiment` | Configure training parameters and evaluation settings |
 | Review | `/review` | Review and download generated configuration files |
@@ -18,16 +18,20 @@ The Flask application currently provides five pages:
 
 ### Network Configuration
 
-The Network page supports Fully Connected and Convolutional Neural Network (CNN) configurations.
+The Network page supports Fully Connected, Convolutional Neural Network (CNN), Recurrent Neural Network (RNN), and U-Net configurations.
 
 Available settings include:
 
 - Input and output shapes
+- Text tokenization and embedding for Fully Connected, 1D CNN, and RNN models
+- Standalone embedding for Fully Connected and RNN integer-sequence inputs
 - Hidden layer sizes and activation functions
 - Batch normalization
 - Dropout and input dropout
 - L1 and L2 regularization
 - CNN filters, kernel sizes, pooling, padding, and activation functions
+- Simple RNN, GRU, and LSTM layers with optional Conv1D and pooling
+- 1D, 2D, and 3D U-Nets with skip connections and optional CNN refinement
 
 The interface validates required fields, supported options, numeric values, and architecture-specific constraints.
 
@@ -46,7 +50,48 @@ For example, a Fully Connected network with input shape `34`, hidden layers `64,
 --output_activation=elup1
 ```
 
-For multidimensional shapes, each dimension is written on a separate line:
+The interface also includes:
+
+- validation for invalid input values
+- visible error messages for rejected settings
+- required shape fields and backend validation of comma-separated dimensions
+- a Copy button that copies only the generated configuration text
+- basic styling for a cleaner beginner-facing workflow
+
+## Experiment Configuration
+
+The ZIP contains all three configuration files for use with the existing Zero2Neuro framework.
+
+The Experiment page also provides Copy Config and Download .txt controls for
+the generated configuration. Download .txt saves the matching configuration
+as `experiment_<id>.txt` using the same export route as the Review page.
+
+See [Experiment page notes](docs/EXPERIMENT_PAGE.md) for supported choices,
+upstream source references, manual checks and remaining Phase 2 work.
+
+## Current Guardrails
+
+The prototype currently validates several beginner-facing settings before generating configuration output.
+
+Examples include:
+
+- input and output shapes must be non-empty lists of positive integers
+- hidden-layer sizes may be empty (zero hidden layers)
+- hidden-layer sizes must contain only positive integers
+
+Examples:
+
+```text
+[64, 32] -> valid
+[128]    -> valid
+[0, 32]  -> invalid
+[-4, 32] -> invalid
+[]       -> valid (zero hidden layers)
+```
+
+These checks are an early example of the larger project goal: helping users avoid invalid Zero2Neuro configurations before they reach the underlying system.
+
+For multidimensional shapes, each dimension is written on its own line:
 
 ```text
 --input_shape
@@ -60,9 +105,11 @@ For multidimensional shapes, each dimension is written on a separate line:
 
 Hidden layers may also be empty. In that case, the generator emits `--number_hidden_units` without additional values, allowing the parser to receive an empty list.
 
-CNN validation includes matching layer-list lengths and spatial-size checks. The supported CNN options are a subset of the options available in Zero2Neuro.
+CNN validation includes matching layer-list lengths and spatial-size checks. Input Dropout and Input Batch Normalization remain available for CNN configuration compatibility and have no effect in the pinned CNN builder.
 
-See [CNN Configuration](docs/CNN_CONFIGURATION.md) for additional details.
+See the [Fully Connected argument and preprocessing guide](docs/NETWORK_INPUTS.md), [CNN Configuration](docs/CNN_CONFIGURATION.md), [RNN Configuration](docs/RNN_CONFIGURATION.md), and [U-Net Configuration](docs/UNET_CONFIGURATION.md).
+
+The [Network argument coverage audit](docs/NETWORK_ARGUMENT_COVERAGE.md) traces the parser and builder options for all four architectures.
 
 ### Data Configuration
 
@@ -85,7 +132,7 @@ The interface validates required settings based on the selected data format and 
 The Experiment page supports:
 
 - Experiment name
-- Loss function
+- Loss function: MSE, MAE, binary cross-entropy, or sparse categorical cross-entropy
 - Evaluation metrics
 - Learning rate
 - Number of epochs

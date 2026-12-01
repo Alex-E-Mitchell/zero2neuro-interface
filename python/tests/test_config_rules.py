@@ -10,14 +10,14 @@ from config_generator import generate_network_config
 
 class TestConfigRules(unittest.TestCase):
     def test_registry_structure(self):
-        self.assertEqual(set(NETWORK_ARCHITECTURES), {"fully_connected", "cnn"})
-        for rules in NETWORK_ARCHITECTURES.values():
+        self.assertEqual(set(NETWORK_ARCHITECTURES), {"fully_connected", "cnn", "rnn", "unet"})
+        for architecture, rules in NETWORK_ARCHITECTURES.items():
             self.assertEqual(set(rules), {"required", "optional"})
             self.assertIsInstance(rules["required"], set)
             self.assertIsInstance(rules["optional"], set)
             self.assertFalse(rules["required"] & rules["optional"])
             self.assertTrue({"network_type", "input_shape", "output_shape"} <= rules["required"])
-            self.assertIn("number_hidden_units", rules["optional"])
+            self.assertEqual("number_hidden_units" in rules["optional"], architecture != "unet")
         self.assertTrue({"conv_kernel_size", "conv_number_filters", "conv_pool_size"}
                         <= NETWORK_ARCHITECTURES["cnn"]["required"])
 
@@ -180,13 +180,20 @@ class TestConfigRules(unittest.TestCase):
                 self.assertEqual(len(validate_config_values({"rate": value}, rules)), 1)
 
     def test_activation_rules(self):
-        from config_rules import ACTIVATION_CHOICES, ACTIVATION_RULES, validate_config_values
+        from config_rules import ACTIVATION_RULES, ACTIVATION_VALUES, validate_config_values
 
-        for name, choices in ACTIVATION_CHOICES.items():
-            for choice in choices:
+        self.assertEqual(ACTIVATION_VALUES, (
+            "celu", "elu", "elup1", "exponential", "gelu", "hard_shrink", "hard_sigmoid",
+            "hard_silu", "hard_swish", "hard_tanh", "leaky_relu", "linear", "log_sigmoid",
+            "log_softmax", "mish", "relu", "relu6", "selu", "sigmoid", "silu", "soft_shrink",
+            "softmax", "softplus", "softsign", "sparse_plus", "sparse_sigmoid", "sparsemax",
+            "squareplus", "swish", "tanh", "tanh_shrink",
+        ))
+        for name in ("hidden_activation", "output_activation"):
+            for choice in ACTIVATION_VALUES:
                 arguments = {"hidden_activation": "elu", "output_activation": "linear", name: choice}
                 self.assertEqual(validate_config_values(arguments, ACTIVATION_RULES), [])
-            for invalid in (None, "", "unsupported"):
+            for invalid in (None, "", "unsupported", "threshold", "get", "deserialize", "serialize", "glu"):
                 arguments = {"hidden_activation": "elu", "output_activation": "linear", name: invalid}
                 self.assertTrue(validate_config_values(arguments, ACTIVATION_RULES))
 

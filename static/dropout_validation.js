@@ -1,6 +1,11 @@
 // HTML max is inclusive, and browsers may round it to "1" in native messages.
 // Keep the numeric constraints, but explain the exclusive limit explicitly.
-for (const [id, label] of [["dropout", "Dropout rate"], ["dropout_input", "Input dropout rate"]]) {
+for (const [id, label] of [
+    ["dropout", "Dropout rate"],
+    ["dropout_input", "Input dropout rate"],
+    ["spatial_dropout", "Spatial dropout rate"],
+    ["rnn_dropout", "Recurrent dropout rate"],
+]) {
     const input = document.getElementById(id);
     function updateDropoutValidity() {
         const rate = input.valueAsNumber;
