@@ -162,7 +162,7 @@
                         <label for="conv_kernel_size">Kernel Sizes per Layer</label>
                         <button type="button" class="info-button" aria-label="About convolution kernel sizes">
                             i
-                            <span class="tooltip">Size of the neighborhood searched for patterns. Enter one positive integer per layer, such as 3, 3. For images, 3 means a 3 by 3 square; it does not mean three separate layers.</span>
+                            <span class="tooltip">Size of the neighborhood searched for patterns. Enter one positive integer per layer, such as 3, 3. For U-Net refinement, you can enter one size to use for all layers. For images, a kernel size of 3 means a 3 by 3 square.</span>
                         </button>
                     </div>
                     <input type="text" id="conv_kernel_size" name="conv_kernel_size" placeholder="e.g. 3, 3"

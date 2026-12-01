@@ -13,10 +13,11 @@
     <section class="config-section" aria-labelledby="workflow-heading">
         <h3 id="workflow-heading">How the pages fit together</h3>
         <ol>
-            <li><a href="{{ url_for('network') }}">Network</a>: choose a Fully Connected or Convolutional Neural Network and define its layers, shapes, and activation functions.</li>
+            <li>On the <a href="{{ url_for('network') }}">Network</a> page, choose a Fully Connected network, Convolutional Neural Network (CNN), Recurrent Neural Network (Simple RNN, GRU, or LSTM), or U-Net with optional CNN refinement.
+                Set its layers, shapes, and activation functions. Fully Connected, 1D CNN, and RNN configurations can tokenize and embed text. Fully Connected and RNN configurations can also embed sequences of integer token IDs.</li>
             <li><a href="{{ url_for('data') }}">Data</a>: describe your dataset files, input and output columns, and how the data should be split.</li>
             <li><a href="{{ url_for('experiment') }}">Experiment</a>: choose a loss function, learning rate, epochs, optional metrics, and early stopping settings.</li>
-            <li><a href="{{ url_for('review') }}">Review</a>: inspect the generated settings and download individual configuration files or a complete ZIP.</li>
+            <li>On the <a href="{{ url_for('review') }}">Review</a> page, inspect saved configurations, download individual files, or export all saved files in a ZIP.</li>
         </ol>
         <p>Generate a configuration on each setup page before exporting the complete set. Use the exported files with a separately installed Zero2Neuro training environment.</p>
     </section>

@@ -21,9 +21,9 @@ session cookies for HTTPS. Local development continues to use app.py on localhos
 
 ## Verify the public deployment
 
-1. Open the public HTTPS URL and visit Network, Data, Experiment, and Review.
-2. Generate valid configurations on each page. Confirm Review contains all three.
-3. Download experiment.txt and the complete ZIP; compare contents with previews.
+1. Open the public HTTPS URL and check navigation to Network, Data, Experiment, Review, and Information.
+2. Generate one valid configuration on each setup page. Confirm Review contains all three.
+3. From Review, download the individual Experiment file (`experiment_<id>.txt`) and the ZIP. Compare the file and the ZIP entry `experiment_1.txt` with the Experiment preview.
 4. Submit invalid values and check the validation feedback.
 5. Open a private browser window and confirm it cannot see the first session's
    saved configurations.

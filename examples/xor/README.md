@@ -56,9 +56,10 @@ Start the app in a separate Terminal using its normal `.venv`, then enter:
 | Experiment | Epochs | `5000` |
 
 Leave normalization and early stopping unchecked, metrics unselected, and optional
-numeric settings and data directory blank. Generate each configuration, visit
-Review, download the ZIP, and extract it into a folder. It must contain
-`network.txt`, `data.txt`, and `experiment.txt`.
+numeric settings and data directory blank. In a fresh browser session, generate
+one configuration per page. Open Review, click **Download ZIP**, and extract
+the archive. Rename `network_1.txt`, `data_1.txt`, and `experiment_1.txt` to
+`network.txt`, `data.txt`, and `experiment.txt` for the runner below.
 
 ## 3. Run and verify
 

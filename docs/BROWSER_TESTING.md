@@ -54,18 +54,24 @@ To watch the tests operate the browser:
 python -m pytest tests/browser --headed --slowmo 300
 ```
 
-The seven test cases cover:
+The browser workflows cover:
 
 1. Fully connected Network → Data → Experiment → Review → individual and ZIP
-   downloads. Downloaded bytes must match generated text and the XOR reference files.
+   downloads. The test compares generated text, downloaded contents, and the
+   XOR reference files after trimming surrounding whitespace.
 2. CNN generation and export, including convolution fields. This checks export,
    not training a CNN on the XOR dataset.
-3. Invalid Network input, retained entries, error-link focus, correction, and
-   removal of the stale downloadable configuration.
-4. Dynamic Data split fields and correction of an invalid output-column entry.
+3. RNN and U-Net generation, optional convolution and refinement, draft
+   restoration, validation, and Review exports. Tokenized Fully Connected and
+   CNN inputs have separate coverage.
+4. Invalid Network input, retained entries, error-link focus, and correction.
+   A rejected submission hides the preview and keeps previously saved files in Review.
 5. Experiment early-stopping visibility, multiple metrics, and error correction.
-6. Isolation: a new browser session cannot access another session's saved config.
-7. Unsubmitted drafts return after navigation; cancelling Clear Inputs preserves
+6. Dynamic Data split fields and correction of an invalid output-column entry.
+7. Preview scrolling on Network and Data, compatible activation restoration on
+   Network, and exact copying of the Network preview.
+8. Session isolation and preservation of the Experiment draft when visiting Information.
+9. Unsubmitted drafts return after navigation. Cancelling Clear Inputs preserves
    the draft, and confirming it clears Network without clearing Data or Experiment.
 
 Failures retain traces/screenshots in ignored `test-results/`. Open a trace with:
@@ -76,9 +82,10 @@ python -m playwright show-trace /path/to/trace.zip
 
 ## Scope
 
-Chromium is the initial browser target. The tests cover representative
-workflows, not every configuration or successful CNN training. The Experiment-page
-download button is not yet merged; downloads are tested through Review.
+Chromium is the browser target. The tests cover representative configuration
+workflows and verify downloads from Review. The Experiment preview also offers
+**Download .txt**, which uses the same individual export route. Training runs
+separately.
 
 Two existing CNN test selectors were updated to accept the section element used
 by the new UI while keeping their field, default, and visibility assertions.
@@ -97,7 +104,3 @@ The workflow in `.github/workflows/tests.yml` runs on pull requests, pushes to
 Open a pull request's **Checks** tab to see each job and its output. Failed browser
 tests upload available traces and screenshots as `browser-failure-evidence`,
 retained for seven days. Training the XOR model is not part of these checks.
-
-The workflow requires the browser-test files from PR #23. Merge that PR before
-merging this workflow into `main`. A successful local run does not verify the
-GitHub runner setup; check the first hosted run before treating CI as complete.

@@ -28,12 +28,12 @@ Available settings include:
 - Hidden layer sizes and activation functions
 - Batch normalization
 - Dropout and input dropout
-- L1 and L2 regularization
+- A choice of L1 or L2 regularization
 - CNN filters, kernel sizes, pooling, padding, and activation functions
 - Simple RNN, GRU, and LSTM layers with optional Conv1D and pooling
 - 1D, 2D, and 3D U-Nets with skip connections and optional CNN refinement
 
-The interface validates required fields, supported options, numeric values, and architecture-specific constraints.
+The selected architecture determines which fields are shown and validated. The form uses a shared activation list and limits each field to compatible choices.
 
 For example, a Fully Connected network with input shape `34`, hidden layers `64, 32`, and output shape `1` can generate:
 
@@ -50,33 +50,16 @@ For example, a Fully Connected network with input shape `34`, hidden layers `64,
 --output_activation=elup1
 ```
 
-The interface also includes:
-
-- validation for invalid input values
-- visible error messages for rejected settings
-- required shape fields and backend validation of comma-separated dimensions
-- a Copy button that copies only the generated configuration text
-- basic styling for a cleaner beginner-facing workflow
-
-## Experiment Configuration
-
-The ZIP contains all three configuration files for use with the existing Zero2Neuro framework.
-
-The Experiment page also provides Copy Config and Download .txt controls for
-the generated configuration. Download .txt saves the matching configuration
-as `experiment_<id>.txt` using the same export route as the Review page.
-
-See [Experiment page notes](docs/EXPERIMENT_PAGE.md) for supported choices,
-upstream source references, manual checks and remaining Phase 2 work.
+After a successful submission, the Network page previews the generated text. **Copy Config** copies that text. Open Review to download the saved Network file.
 
 ## Current Guardrails
 
-The prototype currently validates several beginner-facing settings before generating configuration output.
+The interface checks input and output shapes and architecture-specific settings before generating configuration text.
 
 Examples include:
 
 - input and output shapes must be non-empty lists of positive integers
-- hidden-layer sizes may be empty (zero hidden layers)
+- hidden-layer sizes may be empty (zero hidden layers) in Fully Connected, CNN, and RNN configurations
 - hidden-layer sizes must contain only positive integers
 
 Examples:
@@ -89,9 +72,7 @@ Examples:
 []       -> valid (zero hidden layers)
 ```
 
-These checks are an early example of the larger project goal: helping users avoid invalid Zero2Neuro configurations before they reach the underlying system.
-
-For multidimensional shapes, each dimension is written on its own line:
+Each dimension is written on its own line. For example, a numeric 2D CNN can use:
 
 ```text
 --input_shape
@@ -105,7 +86,7 @@ For multidimensional shapes, each dimension is written on its own line:
 
 Hidden layers may also be empty. In that case, the generator emits `--number_hidden_units` without additional values, allowing the parser to receive an empty list.
 
-CNN validation includes matching layer-list lengths and spatial-size checks. Input Dropout and Input Batch Normalization remain available for CNN configuration compatibility and have no effect in the pinned CNN builder.
+Input Dropout and Input Batch Normalization remain available for CNN configuration compatibility and have no effect in the pinned CNN builder.
 
 See the [Fully Connected argument and preprocessing guide](docs/NETWORK_INPUTS.md), [CNN Configuration](docs/CNN_CONFIGURATION.md), [RNN Configuration](docs/RNN_CONFIGURATION.md), and [U-Net Configuration](docs/UNET_CONFIGURATION.md).
 
@@ -141,27 +122,15 @@ The Experiment page supports:
 
 The page validates numeric ranges and supported options before generating configuration text.
 
+The Experiment preview provides **Copy Config** and **Download .txt**. The download uses the same route and filename as the corresponding individual download on Review.
+
 See [Experiment Page](docs/EXPERIMENT_PAGE.md) for supported settings and implementation details.
 
 ### Review and Export
 
-The Review page displays the generated Network, Data, and Experiment configurations for the current session.
+The Review page displays all saved Network, Data, and Experiment configurations for the current session. Each **Download** link saves a file named with its type and saved ID, such as `network_<id>.txt`.
 
-Users can download individual files:
-
-```text
-network.txt
-data.txt
-experiment.txt
-```
-
-Once all three configurations have been generated, the interface can export them together as:
-
-```text
-zero2neuro_config.zip
-```
-
-The ZIP contains all three configuration files for use with the existing Zero2Neuro framework.
+**Download ZIP** is available after the first configuration is saved. The `zero2neuro_config.zip` archive includes every saved configuration, numbered within each type. With one of each type, the archive contains `network_1.txt`, `data_1.txt`, and `experiment_1.txt`. Save one configuration of each type to export a full set for Zero2Neuro.
 
 ## Validation
 
@@ -173,10 +142,10 @@ Validation rules check:
 
 - Required fields
 - Positive integer dimensions and layer sizes
-- Supported activation functions and other choices
+- Supported choices, including architecture-specific activation restrictions
 - Dropout values in the range `0 <= rate < 1`
-- Nonnegative regularization coefficients
-- CNN layer-list lengths and spatial dimensions
+- Nonnegative regularization coefficients and compatible penalty selections
+- Architecture-specific constraints, such as CNN layer-list lengths, RNN sequence dimensions, and U-Net skip-connection shapes
 - Data configuration requirements
 - Experiment settings and numeric ranges
 
@@ -417,7 +386,7 @@ Open:
 http://127.0.0.1:5000
 ```
 
-Use the navigation menu to access the Network, Data, Experiment, and Review pages.
+Use the navigation menu to access Network, Data, Experiment, Review, and Information.
 
 The Flask development server is intended for local development and testing.
 
