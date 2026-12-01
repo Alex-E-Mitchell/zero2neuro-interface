@@ -607,12 +607,29 @@ def test_mae_loss_preview_and_export(page):
     fill_experiment(page)
     page.get_by_label('Loss Function', exact=True).select_option('mae')
     generate(page)
-    expected = page.locator('#config-text').inner_text()
+
+    preview = page.locator('#config-text')
+    expect(preview).to_be_visible()
+    expected = preview.inner_text()
+
     assert '--loss=mae' in expected
     assert '--metrics' not in expected
+
     navigate(page, 'Review')
+
+    download_link = page.locator(
+        'a[href^="/review/download/experiment/"]'
+    )
+    expect(download_link).to_have_count(1)
+    expect(download_link).to_be_visible()
+
     with page.expect_download() as event:
-        page.get_by_role('link', name='Download experiment.txt', exact=True).click()
+        download_link.click()
+
     download = event.value
-    assert download.suggested_filename == 'experiment.txt'
-    assert Path(download.path()).read_text().strip() == expected.strip()
+    assert download.suggested_filename.startswith('experiment_')
+    assert download.suggested_filename.endswith('.txt')
+    assert (
+        Path(download.path()).read_text(encoding='utf-8').strip()
+        == expected.strip()
+    )
