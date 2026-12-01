@@ -82,6 +82,15 @@ class TestFormFeedback(unittest.TestCase):
         self.assertNotIn('Bad Request', html)
         self.assertNotIn('hidden_units-error', page.elements)
 
+    def test_builder_compatibility_errors_identify_every_affected_field(self):
+        _, page = self.post(dict(self.fields, input_shape='2, 3', dropout='1', dropout_input='1',
+                                 L1_regularization='0.01', L2_regularization='0'))
+        for name in ('input_shape', 'dropout', 'dropout_input', 'L1_regularization', 'L2_regularization'):
+            self.assertEqual(page.elements[name]['aria-invalid'], 'true')
+            self.assertIn(name + '-error', page.elements)
+            self.assertIn('#' + name, page.links)
+        self.assertNotIn('config-text', page.elements)
+
     def test_unsupported_dropdown_values_cannot_generate_configuration(self):
         for name in ('network_type', 'hidden_activation', 'output_activation'):
             with self.subTest(name=name):

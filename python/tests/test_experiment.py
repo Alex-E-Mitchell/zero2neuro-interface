@@ -62,6 +62,41 @@ class TestExperiment(unittest.TestCase):
         self.assertEqual(ConfigParser(self.submit()).config,
                          '--experiment_name=xor-demo\n--loss=mse\n--learning_rate=0.001\n--epochs=5000\n')
 
+    def test_mae_loss_is_retained_and_exported_without_enabling_a_metric(self):
+        from html import unescape
+        import re
+
+        page = self.submit(loss='mae')
+        expected = (
+            '--experiment_name=xor-demo\n'
+            '--loss=mae\n'
+            '--learning_rate=0.001\n'
+            '--epochs=5000\n'
+        )
+
+        self.assertEqual(ConfigParser(page).config, expected)
+        self.assertIn('value="mae" selected', page)
+
+        match = re.search(
+            r'id="download-button"[^>]*href="([^"]+)"',
+            page,
+        )
+        self.assertIsNotNone(match, "Expected an Experiment download link")
+
+        download = self.client.get(unescape(match.group(1)))
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(download.get_data(as_text=True), expected)
+        self.assertRegex(
+            download.headers['Content-Disposition'],
+            r'attachment; filename="experiment_[0-9a-f]+\.txt"',
+    )
+
+    def test_mae_loss_survives_validation_error(self):
+        page = self.submit(loss='mae', epochs='0')
+        self.assertIn('id="epochs-error"', page)
+        self.assertIn('value="mae" selected', page)
+        self.assertNotIn('id="generated-config"', page)
+
     def test_multiple_metrics_and_enabled_early_stopping(self):
         page = self.submit(metrics=['mae', 'mse'], early_stopping='on')
         self.assertEqual(ConfigParser(page).config,
