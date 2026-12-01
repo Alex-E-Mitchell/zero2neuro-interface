@@ -60,23 +60,32 @@ def experiment():
     )
 
     config = None
+    config_id = None
     error = None
+
     if request.method == "POST" and not errors:
         config = generate_experiment_config(arguments)
         validation = validate_config(config)
+
         if validation["status"] == "invalid":
             error = validation["message"]
             config = None
         else:
-            # Save if valid, or if parser validation is unavailable.
-            save_config("experiment", config)
+            # New and duplicate configurations both return the matching ID.
+            saved = save_config("experiment", config)
+            config_id = saved["config"]["id"]
 
     return render_template(
-        "experiment.html", values=values, errors=errors, error=error, config=config,
-        loss_choices=LOSS_CHOICES, metric_choices=METRIC_CHOICES,
+        "experiment.html",
+        values=values,
+        errors=errors,
+        error=error,
+        config=config,
+        config_id=config_id,
+        loss_choices=LOSS_CHOICES,
+        metric_choices=METRIC_CHOICES,
         monitor_choices=MONITOR_CHOICES,
     )
-
 
 def register_experiment_page(app):
     app.add_url_rule(

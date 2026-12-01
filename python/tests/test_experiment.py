@@ -63,14 +63,33 @@ class TestExperiment(unittest.TestCase):
                          '--experiment_name=xor-demo\n--loss=mse\n--learning_rate=0.001\n--epochs=5000\n')
 
     def test_mae_loss_is_retained_and_exported_without_enabling_a_metric(self):
+        from html import unescape
+        import re
+
         page = self.submit(loss='mae')
-        expected = '--experiment_name=xor-demo\n--loss=mae\n--learning_rate=0.001\n--epochs=5000\n'
+        expected = (
+            '--experiment_name=xor-demo\n'
+            '--loss=mae\n'
+            '--learning_rate=0.001\n'
+            '--epochs=5000\n'
+        )
+
         self.assertEqual(ConfigParser(page).config, expected)
         self.assertIn('value="mae" selected', page)
-        download = self.client.get('/review/download/experiment')
+
+        match = re.search(
+            r'id="download-button"[^>]*href="([^"]+)"',
+            page,
+        )
+        self.assertIsNotNone(match, "Expected an Experiment download link")
+
+        download = self.client.get(unescape(match.group(1)))
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.get_data(as_text=True), expected)
-        self.assertIn('experiment.txt', download.headers['Content-Disposition'])
+        self.assertRegex(
+            download.headers['Content-Disposition'],
+            r'attachment; filename="experiment_[0-9a-f]+\.txt"',
+    )
 
     def test_mae_loss_survives_validation_error(self):
         page = self.submit(loss='mae', epochs='0')

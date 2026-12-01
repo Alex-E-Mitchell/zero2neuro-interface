@@ -49,7 +49,48 @@ For example, a Fully Connected network with input shape `34`, hidden layers `64,
 --output_activation=elup1
 ```
 
-For multidimensional shapes, each dimension is written on a separate line:
+The interface also includes:
+
+- validation for invalid input values
+- visible error messages for rejected settings
+- required shape fields and backend validation of comma-separated dimensions
+- a Copy button that copies only the generated configuration text
+- basic styling for a cleaner beginner-facing workflow
+
+## Experiment Configuration
+
+The ZIP contains all three configuration files for use with the existing Zero2Neuro framework.
+
+The Experiment page also provides Copy Config and Download .txt controls for
+the generated configuration. Download .txt saves the matching configuration
+as `experiment_<id>.txt` using the same export route as the Review page.
+
+See [Experiment page notes](docs/EXPERIMENT_PAGE.md) for supported choices,
+upstream source references, manual checks and remaining Phase 2 work.
+
+## Current Guardrails
+
+The prototype currently validates several beginner-facing settings before generating configuration output.
+
+Examples include:
+
+- input and output shapes must be non-empty lists of positive integers
+- hidden-layer sizes may be empty (zero hidden layers)
+- hidden-layer sizes must contain only positive integers
+
+Examples:
+
+```text
+[64, 32] -> valid
+[128]    -> valid
+[0, 32]  -> invalid
+[-4, 32] -> invalid
+[]       -> valid (zero hidden layers)
+```
+
+These checks are an early example of the larger project goal: helping users avoid invalid Zero2Neuro configurations before they reach the underlying system.
+
+For multidimensional shapes, each dimension is written on its own line:
 
 ```text
 --input_shape
