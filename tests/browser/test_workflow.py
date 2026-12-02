@@ -252,6 +252,32 @@ def test_text_preprocessing_draft_validation_and_review(page, cnn):
     tokenizer.check()
     expect(vocabulary).to_have_value(" pear\nred apple")
 
+def test_group_by_file_selection_and_export(page):
+    navigate(page, 'Data')
+    files = page.locator('#data_files')
+    group_by_file = page.locator('#data_fold_split option[value="group-by-file"]')
+
+    files.fill('train_a.csv,0\nvalidation.csv')
+    expect(group_by_file).to_be_disabled()
+
+    files.fill('train_a.csv,0\nvalidation.csv,1')
+    expect(group_by_file).to_be_enabled()
+    page.locator('#data_fold_split').select_option('group-by-file')
+    page.locator('#data_inputs').fill('In 0\nIn 1')
+    page.locator('#data_outputs').fill('Out 0')
+    generate(page)
+
+    preview = page.locator('#config-text')
+    expect(preview).to_contain_text('--data_fold_split=group-by-file')
+    config = preview.text_content()
+    assert '--data_files\ntrain_a.csv,0\nvalidation.csv,1\n' in config
+
+    navigate(page, 'Review')
+    with page.expect_download() as download:
+        page.locator('a[href^="/review/download/data/"]').click()
+
+    downloaded_text = Path(download.value.path()).read_text(encoding='utf-8')
+    assert downloaded_text == config
 
 def test_data_dynamic_fields_and_error_correction(page):
     navigate(page, 'Data')
