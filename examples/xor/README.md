@@ -6,7 +6,7 @@ The four-row CSV in this folder contains the complete truth table.
 
 The included text files match the configurations exported during the November 3,
 2026 manual GUI walkthrough. You can reproduce that walkthrough and test your own
-exported files using `--config-dir`. Downloading a file alone does not prove it can
+exported files using `--config-zip`. Downloading a file alone does not prove it can
 train a model; the runner also loads the saved model and checks its predictions.
 
 ## 1. Prepare a separate training environment
@@ -57,9 +57,8 @@ Start the app in a separate Terminal using its normal `.venv`, then enter:
 
 Leave normalization and early stopping unchecked, metrics unselected, and optional
 numeric settings and data directory blank. In a fresh browser session, generate
-one configuration per page. Open Review, click **Download ZIP**, and extract
-the archive. Rename `network_1.txt`, `data_1.txt`, and `experiment_1.txt` to
-`network.txt`, `data.txt`, and `experiment.txt` for the runner below.
+one configuration per page. Open Review and click **Download ZIP**. Use the downloaded ZIP directly with
+`--config-zip` in the command below.
 
 ## 3. Run and verify
 
@@ -72,14 +71,15 @@ python examples/xor/run_demo.py \
   --output xor-runs/first-run
 ```
 
-That command uses the included reference configurations. To check files downloaded
-from the GUI, supply their folder too (replace the example path):
+That command uses the included reference configurations. To use the ZIP
+downloaded from the Review page, replace the example path below with the
+path to your ZIP file.
 
 ```sh
 python examples/xor/run_demo.py \
   --zero2neuro .xor-runtime/zero2neuro \
   --keras3-tools .xor-runtime/keras3_tools \
-  --config-dir /path/to/extracted-configurations \
+  --config-zip /path/to/zero2neuro_config.zip \
   --output xor-runs/gui-export-run
 ```
 
