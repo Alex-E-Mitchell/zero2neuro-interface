@@ -107,6 +107,32 @@
             </div>
         </div>
     </section>
+    <section class="config-section">
+        <div class="section-heading">
+            <div>
+                <h2>Output Settings</h2>
+                <p>Choose what Zero2Neuro saves when it runs this experiment.</p>
+            </div>
+        </div>
+        <div class="form-group checkbox-group">
+            <div class="checkbox-row">
+                <input type="checkbox" id="save_model" name="save_model" value="on"
+                       {% if values.save_model %}checked{% endif %}
+                       {{ error_attributes('save_model', errors) }}>
+                <label for="save_model">Save trained model</label>
+            </div>
+            {{ field_error('save_model', errors) }}
+        </div>
+        <div class="form-group checkbox-group">
+            <div class="checkbox-row">
+                <input type="checkbox" id="report" name="report" value="on"
+                       {% if values.report %}checked{% endif %}
+                       {{ error_attributes('report', errors) }}>
+                <label for="report">Generate report</label>
+            </div>
+            {{ field_error('report', errors) }}
+        </div>
+    </section>
     <div class="configuration-actions">
                 <button type="button" class="clear-inputs-button" data-clear-inputs>Clear Inputs</button>
             </div>
