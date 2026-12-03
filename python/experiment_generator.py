@@ -112,4 +112,8 @@ def generate_experiment_config(arguments):
         lines.append("--early_stopping")
         for field in EARLY_STOPPING_FIELDS:
             lines.append(f"--{field}={arguments[field]}")
+    if arguments.get("save_model") is True:
+        lines.append("--save_model")
+    if arguments.get("report") is True:
+        lines.append("--report")
     return "\n".join(lines) + "\n"

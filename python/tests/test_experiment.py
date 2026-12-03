@@ -62,6 +62,19 @@ class TestExperiment(unittest.TestCase):
         self.assertEqual(ConfigParser(self.submit()).config,
                          '--experiment_name=xor-demo\n--loss=mse\n--learning_rate=0.001\n--epochs=5000\n')
 
+    def test_output_options_add_only_selected_flags(self):
+        output_flags = {"--save_model", "--report"}
+        for fields, expected in (
+            ({}, set()),
+            ({"save_model": "on"}, {"--save_model"}),
+            ({"report": "on"}, {"--report"}),
+            ({"save_model": "on", "report": "on"}, output_flags),
+        ):
+            with self.subTest(fields=fields):
+                page = self.submit(**fields)
+                lines = ConfigParser(page).config.splitlines()
+                self.assertEqual(output_flags.intersection(lines), expected)
+
     def test_mae_loss_is_retained_and_exported_without_enabling_a_metric(self):
         from html import unescape
         import re

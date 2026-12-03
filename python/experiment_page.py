@@ -11,7 +11,7 @@ from experiment_generator import (
 
 
 def prepare_experiment_form(submitted=None):
-    values = dict(DEFAULT_VALUES, metrics=[])
+    values = dict(DEFAULT_VALUES, metrics=[], save_model=False, report=False)
     arguments, errors = {}, {}
     if submitted is None:
         return values, arguments, errors
@@ -25,6 +25,10 @@ def prepare_experiment_form(submitted=None):
     values["metrics"] = submitted.getlist("metrics")
     if len(submitted.getlist("early_stopping")) > 1:
         errors["early_stopping"] = "Submit only one early stopping option."
+    for name in ("save_model", "report"):
+        values[name] = name in submitted
+        if len(submitted.getlist(name)) > 1:
+            errors[name] = "Submit only one value for this setting."
     arguments.update(values)
     arguments["experiment_name"] = values["experiment_name"].strip()
 
