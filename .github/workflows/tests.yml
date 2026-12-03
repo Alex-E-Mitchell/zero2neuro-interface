@@ -33,9 +33,15 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install -r requirements-dev.txt
       - name: Run Python tests
-        run: python -m pytest python/tests -q
+        run: python -m pytest python/tests -q --junit-xml="$RUNNER_TEMP/python-tests.xml"
       - name: Run JavaScript tests
         run: node --test python/tests/*.test.js
+      - name: Summarize Python test results
+        if: ${{ !cancelled() }}
+        run: >-
+          python .github/scripts/summarize_pytest.py
+          "$RUNNER_TEMP/python-tests.xml" "Python tests"
+          >> "$GITHUB_STEP_SUMMARY"
 
   browser-tests:
     name: Chromium workflow tests
@@ -64,7 +70,10 @@ jobs:
       - name: Run real-browser tests with the upstream parser
         env:
           NEURO_REPOSITORY_PATH: ${{ github.workspace }}/.test-deps/zero2neuro
-        run: python -m pytest tests/browser -q --tracing=retain-on-failure --screenshot=only-on-failure
+        run: >-
+          python -m pytest tests/browser -q
+          --tracing=retain-on-failure --screenshot=only-on-failure
+          --junit-xml="$RUNNER_TEMP/chromium-tests.xml"
       - name: Upload failure traces and screenshots
         if: failure()
         uses: actions/upload-artifact@v5
@@ -73,3 +82,9 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Summarize Chromium test results
+        if: ${{ !cancelled() }}
+        run: >-
+          python .github/scripts/summarize_pytest.py
+          "$RUNNER_TEMP/chromium-tests.xml" "Chromium browser tests"
+          >> "$GITHUB_STEP_SUMMARY"
