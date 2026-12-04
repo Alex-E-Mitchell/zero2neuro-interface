@@ -8,314 +8,56 @@ This project is developed as part of the CS4273 Capstone course. It provides gui
 
 The Flask application currently provides five pages:
 
-| Page | Route | Description |
-|---|---|---|
-| Network | `/` | Configure Fully Connected, CNN, RNN, and U-Net models |
-| Data | `/data` | Configure dataset formats, columns, and splitting methods |
-| Experiment | `/experiment` | Configure training parameters and evaluation settings |
-| Review | `/review` | Review and download generated configuration files |
-| Information | `/about` | Learn about the application, workflow, and team |
+**Network:** Supports Fully Connected, CNN, RNN, and U-Net architectures, including architecture-specific settings and input preprocessing.
 
-### Network Configuration
+**Data:** Supports tabular and pickle datasets, input and output column selection, and several dataset splitting methods.
 
-The Network page supports Fully Connected, Convolutional Neural Network (CNN), Recurrent Neural Network (RNN), and U-Net configurations.
+**Experiment:** Provides options for loss functions, evaluation metrics, learning rate, epochs, early stopping, model saving, and report generation.
 
-Available settings include:
+**Review:** Allows users to save multiple configurations, manage duplicates, remove unwanted configurations, and download individual files or ZIP archives. Previously saved configurations are preserved when a new submission fails validation.
 
-- Input and output shapes
-- Text tokenization and embedding for Fully Connected, 1D CNN, and RNN models
-- Standalone embedding for Fully Connected and RNN integer-sequence inputs
-- Hidden layer sizes and activation functions
-- Batch normalization
-- Dropout and input dropout
-- A choice of L1 or L2 regularization
-- CNN filters, kernel sizes, pooling, padding, and activation functions
-- Simple RNN, GRU, and LSTM layers with optional Conv1D and pooling
-- 1D, 2D, and 3D U-Nets with skip connections and optional CNN refinement
-
-The selected architecture determines which fields are shown and validated. The form uses a shared activation list and limits each field to compatible choices.
-
-For example, a Fully Connected network with input shape `34`, hidden layers `64, 32`, and output shape `1` can generate:
-
-```text
---network_type=fully_connected
---input_shape
-34
---number_hidden_units
-64
-32
---hidden_activation=elu
---output_shape
-1
---output_activation=elup1
-```
-
-After a successful submission, the Network page previews the generated text. **Copy Config** copies that text. Open Review to download the saved Network file.
-
-## Current Guardrails
-
-The interface checks input and output shapes and architecture-specific settings before generating configuration text.
-
-Examples include:
-
-- input and output shapes must be non-empty lists of positive integers
-- hidden-layer sizes may be empty (zero hidden layers) in Fully Connected, CNN, and RNN configurations
-- hidden-layer sizes must contain only positive integers
-
-Examples:
-
-```text
-[64, 32] -> valid
-[128]    -> valid
-[0, 32]  -> invalid
-[-4, 32] -> invalid
-[]       -> valid (zero hidden layers)
-```
-
-Each dimension is written on its own line. For example, a numeric 2D CNN can use:
-
-```text
---input_shape
-128
-128
-3
---output_shape
-10
-20
-```
-
-Hidden layers may also be empty. In that case, the generator emits `--number_hidden_units` without additional values, allowing the parser to receive an empty list.
-
-Input Dropout and Input Batch Normalization remain available for CNN configuration compatibility and have no effect in the pinned CNN builder.
-
-See the [Fully Connected argument and preprocessing guide](docs/NETWORK_INPUTS.md), [CNN Configuration](docs/CNN_CONFIGURATION.md), [RNN Configuration](docs/RNN_CONFIGURATION.md), and [U-Net Configuration](docs/UNET_CONFIGURATION.md).
-
-The [Network argument coverage audit](docs/NETWORK_ARGUMENT_COVERAGE.md) traces the parser and builder options for all four architectures.
-
-### Data Configuration
-
-The Data page supports:
-
-- Tabular (CSV/XLSX) and pickle datasets
-- Dataset directories and file names
-- Input and output column selection
-- One fold per file
-- Random folds
-- Class-balanced random folds
-- Grouping files into folds
-- Assigning folds using a data column
-- Dataset set-type options
-
-The interface validates required settings based on the selected data format and splitting method.
-
-### Experiment Configuration
-
-The Experiment page supports:
-
-- Experiment name
-- Loss function: MSE, MAE, binary cross-entropy, or sparse categorical cross-entropy
-- Evaluation metrics
-- Learning rate
-- Number of epochs
-- Optional early stopping
-- Early stopping monitor, patience, and minimum improvement
-
-The page validates numeric ranges and supported options before generating configuration text.
-
-The Experiment preview provides **Copy Config** and **Download .txt**. The download uses the same route and filename as the corresponding individual download on Review.
-
-See [Experiment Page](docs/EXPERIMENT_PAGE.md) for supported settings and implementation details.
-
-### Review and Export
-
-The Review page displays all saved Network, Data, and Experiment configurations for the current session. Each **Download** link saves a file named with its type and saved ID, such as `network_<id>.txt`.
-
-**Download ZIP** is available after the first configuration is saved. The `zero2neuro_config.zip` archive includes every saved configuration, numbered within each type. With one of each type, the archive contains `network_1.txt`, `data_1.txt`, and `experiment_1.txt`. Save one configuration of each type to export a full set for Zero2Neuro.
+**Information:** Provides information about Zero2Neuro, the application, and its development team.
 
 ## Validation
 
-The interface uses built-in validation rules and optional validation through Zero2Neuro's existing argument parser.
+The interface uses built-in validation rules to check required fields, numeric ranges, supported arguments, and architecture-specific requirements.
 
-### Built-in Validation
+python/parser_metadata.py provides utilities for extracting argument names, types, defaults, choices, and other metadata from an existing argparse.ArgumentParser.
 
-Validation rules check:
-
-- Required fields
-- Positive integer dimensions and layer sizes
-- Supported choices, including architecture-specific activation restrictions
-- Dropout values in the range `0 <= rate < 1`
-- Nonnegative regularization coefficients and compatible penalty selections
-- Architecture-specific constraints, such as CNN layer-list lengths, RNN sequence dimensions, and U-Net skip-connection shapes
-- Data configuration requirements
-- Experiment settings and numeric ranges
-
-For example, hidden-layer values are validated as follows:
-
-```text
-[64, 32] -> valid
-[128]    -> valid
-[0, 32]  -> invalid
-[-4, 32] -> invalid
-[]       -> valid (zero hidden layers)
-```
-
-Architecture-specific rules are maintained in `python/config_rules.py`.
-
-The rules were developed against Zero2Neuro v0.11.4 and keras3_tools v0.2.1. See the CNN documentation for source revisions, assumptions, and limitations.
-
-### Parser Metadata
-
-`python/parser_metadata.py` provides utilities for extracting information from an existing `argparse.ArgumentParser`.
-
-The metadata includes:
-
-- Argument names and aliases
-- Types and defaults
-- Required status
-- Supported choices
-- Boolean flags
-- Help information
-
-Parser metadata is kept separate from the interface's manually maintained architecture rules.
-
-### Zero2Neuro Parser Integration
-
-`python/parser_validator.py` validates generated configuration arguments using Zero2Neuro's existing `create_parser()` function.
-
-When `NEURO_REPOSITORY_PATH` is configured, the interface:
-
-1. Validates submitted form values.
-2. Generates the corresponding configuration text.
-3. Loads the existing Zero2Neuro argument parser.
-4. Checks whether the generated arguments are accepted.
-5. Rejects invalid configurations and displays an error.
-6. Saves accepted configurations for review and export.
+python/parser_validator.py validates generated configuration arguments using Zero2Neuro's existing create_parser() function. This integration does not require modifications to the main Zero2Neuro repository.
 
 If the external parser is unavailable, the interface continues using its built-in validation rules.
 
-This integration does not require modifications to the main Zero2Neuro repository.
+Parser metadata and architecture-specific rules are maintained separately in python/parser_metadata.py and python/config_rules.py.
 
-**Note:** Parser validation confirms that arguments can be parsed. It does not guarantee successful data loading, network construction, or training.
+The application also uses Flask-WTF for Cross-Site Request Forgery (CSRF) protection.
 
-## User Interface
-
-The application uses shared page layouts and navigation.
-
-Current interface improvements include:
-
-- Updated visual styling
-- Field-specific validation messages
-- Preserved form values after submissions
-- Browser-side form persistence
-- Clear Inputs controls
-- Configuration previews
-- Individual file downloads and ZIP export
-
-Unfinished form inputs are stored in the browser using `localStorage`, allowing users to return to their entries after navigating between pages or reloading.
-
-The Clear Inputs control resets the current page's draft without clearing drafts on other pages.
-
-Generated configurations are stored separately in temporary server-side memory for the current browser session. They are not permanently saved and are lost when the Flask server restarts.
-
-## Repository Structure
-
-```text
-zero2neuro-interface/
-|
-|-- app.py
-|-- README.md
-|-- requirements.txt
-|-- .gitignore
-|
-|-- python/
-|   |-- config_generator.py
-|   |-- config_rules.py
-|   |-- config_store.py
-|   |-- data_generator.py
-|   |-- data_page.py
-|   |-- data_rules.py
-|   |-- experiment_generator.py
-|   |-- experiment_page.py
-|   |-- network_form.py
-|   |-- parser_metadata.py
-|   |-- parser_validator.py
-|   |-- review_page.py
-|   `-- tests/
-|
-|-- templates/
-|   |-- base.html
-|   |-- network.html
-|   |-- data.html
-|   |-- experiment.html
-|   `-- review.html
-|
-|-- static/
-|   |-- style.css
-|   |-- data.css
-|   |-- network_selector.js
-|   |-- dropout_validation.js
-|   |-- form_persistence.js
-|   `-- experiment.js
-|
-|-- docs/
-|   |-- IMPLEMENTATION_PLAN.md
-|   |-- CNN_CONFIGURATION.md
-|   `-- EXPERIMENT_PAGE.md
-|
-|-- examples/
-|   |-- sample_network_config.txt
-|   `-- xor/
-|
-`-- archive/
-```
-
-The `python/` directory contains backend logic, configuration generation, validation, and automated tests.
-
-The `templates/` and `static/` directories contain the Flask user interface.
-
-The `docs/` directory contains additional implementation documentation.
-
-The `examples/` directory contains configuration examples and XOR training verification resources.
-
-The `archive/` directory contains earlier course-assignment work.
+Parser validation does not guarantee successful model construction or training.
 
 ## Installation
 
-### Requirements
+Python and Git are required to run the application locally.
 
-To run the web interface locally:
+Clone the repository and create a virtual environment:
 
-- Python
-- Git
-- A web browser
-
-The Python packages required by the interface are listed in `requirements.txt`.
-
-The main Zero2Neuro repository is optional for running the web application but is needed to enable parser integration.
-
-Actual neural network training requires additional dependencies and a separate Zero2Neuro environment.
-
-### 1. Clone the Repository
-
-```powershell
+```bash
 git clone https://github.com/Alex-E-Mitchell/zero2neuro-interface.git
 cd zero2neuro-interface
-```
-
-If the repository is already cloned, open a terminal in its root directory.
-
-### 2. Create a Virtual Environment
-
-```powershell
 python -m venv .venv
 ```
 
-### 3. Activate the Virtual Environment
+Activate the virtual environment.
 
-On Windows PowerShell:
+Windows PowerShell:
 
-```powershell
+```bash
 .\.venv\Scripts\Activate.ps1
+```
+
+Linux/macOS:
+
+```bash
+source .venv/bin/activate
 ```
 
 If PowerShell blocks activation, run:
@@ -324,83 +66,60 @@ If PowerShell blocks activation, run:
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```
 
-Then activate the environment again:
+Then activate the virtual environment again:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-The execution-policy change applies only to the current PowerShell session.
+Install the dependencies and start the application:
 
-### 4. Install Dependencies
-
-```powershell
+```bash
 python -m pip install -r requirements.txt
-```
-
-The application requirements include Flask, NumPy, and their supporting packages.
-
-### 5. Configure Parser Integration (Optional)
-
-To enable validation through Zero2Neuro's existing parser, clone the main repository separately:
-
-```powershell
-git clone https://github.com/Symbiotic-Computing-Laboratory/zero2neuro.git
-```
-
-Set the `NEURO_REPOSITORY_PATH` environment variable to the root of the main Zero2Neuro repository.
-
-Example:
-
-```powershell
-$env:NEURO_REPOSITORY_PATH = "D:\CS4273\zero2neuro"
-```
-
-Replace the example path with the actual location of your checkout.
-
-The expected structure is:
-
-```text
-zero2neuro/
-`-- src/
-    `-- parser.py
-```
-
-The parser's required Python dependencies must also be available in the active environment.
-
-This environment variable is set for the current PowerShell session. It must be configured again in a new session if needed.
-
-If the parser is unavailable, the web application can still generate configurations using its built-in validation rules.
-
-**Important:** The interface's parser integration expects `NEURO_REPOSITORY_PATH` to point directly to the Zero2Neuro checkout. The upstream training framework uses this variable differently. The XOR verification runner handles the training environment separately.
-
-### 6. Run the Application
-
-```powershell
 python app.py
 ```
 
-Open:
+Open http://127.0.0.1:5000 in a web browser.
 
-```text
-http://127.0.0.1:5000
+### Optional Parser Integration
+
+The interface can run independently of Zero2Neuro. To enable additional parser validation, clone the main repository separately:
+
+```bash
+git clone https://github.com/Symbiotic-Computing-Laboratory/zero2neuro.git
 ```
 
-Use the navigation menu to access Network, Data, Experiment, Review, and Information.
+Set NEURO_REPOSITORY_PATH to the root of the Zero2Neuro repository containing src/parser.py.
 
-The Flask development server is intended for local development and testing.
+Windows PowerShell:
+
+```bash
+$env:NEURO_REPOSITORY_PATH = "C:\path\to\zero2neuro"
+```
+
+Linux/macOS:
+
+```bash
+export NEURO_REPOSITORY_PATH="/path/to/zero2neuro"
+```
+
+Replace the example path with the location of your repository.
+
+The parser's dependencies must also be installed in the active environment. The environment variable must be set before starting the application.
+
+The upstream training framework uses this environment variable differently. The XOR example handles the training environment separately.
 
 ## Testing
+
+Install the development dependencies:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
 
 ### Python Tests
 
 The repository contains Python tests for configuration generation, validation, Flask routes, parser integration, and review/export behavior.
-
-Install the test runner if needed:
-
-```powershell
-python -m pip install pytest pytest-subtests
-```
 
 Run the test suite from the repository root:
 
@@ -489,32 +208,22 @@ The current implementation supports configuration generation, validation, review
 
 Known limitations include:
 
-- The interface does not directly launch Zero2Neuro training.
-- Training results are not displayed in the web interface.
-- Parser validation does not guarantee successful model training.
+- The interface does not directly launch Zero2Neuro training or display training results.
+- Parser validation does not guarantee successful data loading, network construction, or training.
 - Only a subset of Zero2Neuro's available configuration options is exposed.
-- Generated configurations are stored temporarily on the server.
+- Generated configurations are stored temporarily on the server and are lost when the server restarts.
 - The XOR verification covers a specific Fully Connected example, not CNN training or every possible configuration.
-- Additional end-to-end testing and usability improvements are still needed.
 
 ## Additional Documentation
 
 - [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)
+- [Network Inputs](docs/NETWORK_INPUTS.md)
 - [CNN Configuration](docs/CNN_CONFIGURATION.md)
+- [RNN Configuration](docs/RNN_CONFIGURATION.md)
+- [U-Net Configuration](docs/UNET_CONFIGURATION.md)
 - [Experiment Page](docs/EXPERIMENT_PAGE.md)
 - [XOR Training Verification](examples/xor/README.md)
-
-## Project Scope
-
-The Zero2Neuro Interface is a separate application from the main Zero2Neuro framework.
-
-Its purpose is to simplify configuration creation, provide validation feedback, and export compatible configuration files.
-
-The [XOR walkthrough](examples/xor/README.md) shows how to generate Network, Data,
-and Experiment files in the interface, run them through Zero2Neuro in a separate
-training environment, and check the saved model's predictions. It includes a
-four-row dataset, reference configurations, and a repeatable verification script.
-Training runs outside the web app; the example does not add a training button.
+- [Network Argument Coverage](docs/NETWORK_ARGUMENT_COVERAGE.md)
 
 ## Browser workflow tests
 
