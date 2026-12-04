@@ -7,7 +7,7 @@
     </div>
     {% for name, help in (
         ("rnn_type", "Choose Simple RNN for a basic recurrent layer, or GRU or LSTM for layers with gates that control what information to retain."),
-        ("rnn_activation", "Transforms values inside recurrent layers. Tanh is the upstream default. ELU+1 is available for dense and convolution layers.")
+        ("rnn_activation", "Controls the recurrent layer’s main activation. Tanh is the default and recommended for most recurrent layers. Sigmoid is another common choice. Other activations are available for specialized configurations. GRU and LSTM keep their default gate activation.")
     ) %}
     <div class="form-group">
         <div class="label-row">

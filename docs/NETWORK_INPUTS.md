@@ -55,6 +55,8 @@ sequence length. The raw string input shape is what gets written to the file.
 
 On an integer-only CNN the pinned builder selects convolution rank from the raw
 shape. A vector of IDs selects Conv3D and yields a rank error after embedding.
+The Network form only offers CNN embedding through tokenization. See the
+[CNN reproduction and runtime checks](CNN_CONFIGURATION.md#standalone-integer-embedding).
 The recurrent builder selects Conv1D for either preprocessing switch. See
 [Recurrent Neural Network configuration](RNN_CONFIGURATION.md).
 [Fully Connected implementation](https://github.com/Symbiotic-Computing-Laboratory/keras3_tools/blob/c7d63be937a6889fd5b2b4cfe9caa34e0c715f95/src/fully_connected_tools.py)

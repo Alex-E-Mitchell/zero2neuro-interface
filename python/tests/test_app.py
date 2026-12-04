@@ -345,10 +345,9 @@ class TestNetworkForm(unittest.TestCase):
         dense = re.search(r'<fieldset[^>]*id="fully-connected-fields"[^>]*>(.*?)</fieldset>',
                           page, re.DOTALL).group(1)
         input_names = re.findall(r'<input[^>]*name="([^"]+)"', inputs)
-        self.assertEqual(input_names[:4], ["input_shape", "batch_normalization",
-                                           "batch_normalization_input", "dropout_input"])
+        self.assertEqual(input_names[:3], ["input_shape", "batch_normalization_input", "dropout_input"])
         dense_names = re.findall(r'<input[^>]*name="([^"]+)"', dense)
-        self.assertIn("dropout", dense_names)
+        self.assertEqual(dense_names[:3], ["hidden_units", "batch_normalization", "dropout"])
         self.assertTrue(set(input_names).isdisjoint(dense_names))
 
     def test_incomplete_cnn_rejected_before_generation(self):

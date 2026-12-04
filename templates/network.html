@@ -63,21 +63,6 @@
                     {{ field_error("input_shape", errors) }}
                 </div>
 
-                <div class="form-group checkbox-group" id="batch-normalization-setting"{% if is_unet %} hidden{% endif %}>
-                    <div class="checkbox-row">
-                        <input type="checkbox" id="batch_normalization" name="batch_normalization"{% if values.batch_normalization %} checked{% endif %}>
-
-                        <label for="batch_normalization">Batch Normalization</label>
-
-                        <button type="button" class="info-button" aria-label="About batch normalization">
-                            i
-                            <span class="tooltip">
-                                Normalize values between hidden layers to help stabilize network training.
-                            </span>
-                        </button>
-                    </div>
-                </div>
-
                 <div class="form-group checkbox-group" id="input-normalization-setting"{% if is_rnn or is_unet %} hidden{% endif %}>
                     <div class="checkbox-row">
                         <input type="checkbox" id="batch_normalization_input" name="batch_normalization_input"{% if values.batch_normalization_input %} checked{% endif %}>
@@ -320,6 +305,21 @@
                         {% endfor %}
                     </select>
                     {{ field_error("hidden_activation", errors) }}
+                </div>
+
+                <div class="form-group checkbox-group" id="batch-normalization-setting"{% if is_unet %} hidden{% endif %}>
+                    <div class="checkbox-row">
+                        <input type="checkbox" id="batch_normalization" name="batch_normalization"{% if values.batch_normalization %} checked{% endif %}>
+
+                        <label for="batch_normalization">Batch Normalization</label>
+
+                        <button type="button" class="info-button" aria-label="About batch normalization">
+                            i
+                            <span class="tooltip">
+                                Normalize values between hidden layers to help stabilize network training.
+                            </span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="form-group" id="dense-dropout-setting"{% if is_unet %} hidden{% endif %}>
