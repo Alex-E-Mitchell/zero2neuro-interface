@@ -14,7 +14,7 @@ shape usable. [Published RNN guide](https://symbiotic-computing-laboratory.githu
 | `rnn_type` | String, `None` | Required. Choose `simple`, `gru`, or `lstm`. |
 | `rnn_filters` | Integer list (`nargs='*'`), `None` | One positive unit count per sequence-returning layer. Blank omits the list. Supply this list, positive final units, or both. |
 | `rnn_filters_last` | Integer, `None` | A positive count adds a final recurrent layer that returns one vector. Explicit zero skips that layer and is serialized as zero. |
-| `rnn_activation` | String, `tanh` | Uses the shared activation list except `elup1`. Keras receives this string directly. Dense and convolution activations still translate `elup1`. |
+| `rnn_activation` | String, `tanh` | Controls the recurrent layer's main activation. Tanh is recommended for most recurrent layers and Sigmoid is another common choice. The shared list excludes `elup1`. GRU and LSTM keep their default gate activation. |
 | `rnn_dropout` | Float, `None` (effective 0) | Recurrent-state dropout during training. Finite rate from 0 inclusive to 1 exclusive. |
 | `rnn_L1_regularization` | Float, `None` | Non-negative finite coefficient for the recurrent kernel. Alias `rnn_l1`. |
 | `rnn_L2_regularization` | Float, `None` | Non-negative finite coefficient for the recurrent kernel. Alias `rnn_l2`. |

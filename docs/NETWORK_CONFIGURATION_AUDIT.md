@@ -13,8 +13,8 @@ The four Network architectures are ready for their final pull request against th
 | General | Exclude `get` | Satisfied. Registry helper. |
 | General | Exclude `deserialize` | Satisfied. Registry helper. |
 | General | Exclude `serialize` | Satisfied. Registry helper. |
-| General | Batch Normalization and Input Batch Normalization in Input where applicable | Satisfied with a pinned compatibility restriction. The input-specific flag affects FC. CNN retains its existing control and serialization with an explicit no-effect explanation. RNN and U-Net hide it. |
-| General | Place input-related settings near Input Shape | Satisfied. Normalization, input dropout, preprocessing and RNN time reversal sit in Input where applicable. |
+| General | Batch Normalization with the hidden layer settings | Available in Fully Connected Settings for FC, CNN and RNN. U-Net hides it. |
+| General | Place input-related settings near Input Shape | Input Batch Normalization, input dropout, preprocessing and RNN time reversal sit in Input where applicable. The input normalization flag affects FC. CNN retains the control and serialization with an explanation of the pinned builder's behavior. RNN and U-Net hide the control. |
 | General | Preserve beginner-friendly form and validation | Satisfied. Existing layout, help controls and linked validation summary remain. Required markers follow active architecture and module choices. |
 | Fully Connected | All construction arguments exposed | Satisfied. The inventory includes the full dense and input settings. |
 | Fully Connected | Implement all supported tokenization arguments | Satisfied. Text mode requires raw shape `[1]` and a valid vocabulary configuration. |

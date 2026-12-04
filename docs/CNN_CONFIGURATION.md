@@ -37,7 +37,7 @@ The implementation follows these pinned upstream releases.
 | `conv_strides` | Optional positive integers, one per layer when supplied. Each stride applies to all spatial axes. Blank omits the argument and uses stride 1 throughout. |
 | `conv_padding` | `valid` by default. `same` is also supported. Applies to convolution and both pooling operations. |
 | `conv_activation` | `elu` by default. Shares activation choices with the dense layers and output. |
-| `conv_batch_normalization` | Optional flag for convolution layers. `batch_normalization` controls the dense stack and the normalization before the output layer. `batch_normalization_input` concerns the input and is ignored by the pinned CNN builder. |
+| `conv_batch_normalization` | Optional flag for convolution layers. Batch Normalization in Fully Connected Settings writes `batch_normalization` for the dense stack and normalization before the output layer. Input Batch Normalization writes `batch_normalization_input`, which the pinned CNN builder ignores. |
 | `spatial_dropout` | Optional finite rate in `[0, 1)`, including the parser alias `sdropout`. The file uses the canonical name. Blank omits the argument. Explicit 0 is serialized and skips dropout. |
 
 Enter comma-separated whole numbers in the form. Filter and kernel lists must be
@@ -69,9 +69,6 @@ use `--name=value` and switches use bare flags. An empty dense stack emits a bar
 - The parser defaults filters, kernels, and max pooling to `None`. The builder
   passes those values to a stack that expects iterable lists. The form requires
   all three lists and an explicit input shape.
-- Tokenized text uses Conv1D. Standalone embedding of an integer sequence selects
-  Conv3D in the pinned CNN builder and fails on the embedded tensor's rank.
-  See [Network input arguments](NETWORK_INPUTS.md).
 - Channel order assumes Keras `channels_last`, matching official Zero2Neuro examples.
   Upstream does not explicitly set `data_format`; a user's Keras configuration can
   change it. Confirm this setting in the actual execution environment.
@@ -104,6 +101,55 @@ use `--name=value` and switches use bare flags. An empty dense stack emits a bar
   supplied. The interface's existing installed-version compatibility guard is also
   applied to CNN, which uses the same helper. Verify against the target Keras
   version before relaxing this rule.
+
+## Standalone integer embedding
+
+The interface requires text tokenization for CNN embedding. The following file
+passes the pinned parser and fails during model construction. The input
+represents 12 integer token IDs per example, with an embedding width of 4.
+
+```text
+--network_type=cnn
+--input_shape
+12
+--output_shape
+2
+--number_hidden_units
+--embedding
+--tokenizer_max_tokens=16
+--embedding_dimensions=4
+--conv_number_filters
+8
+--conv_kernel_size
+3
+--conv_pool_size
+0
+```
+
+Zero2Neuro forwards the raw shape and preprocessing flags to
+`ConvolutionalNeuralNetwork.create_cnn_network`. That function chooses Conv1D
+when tokenization is on. Otherwise it indexes its convolution types by raw
+shape length minus two. A single sequence dimension gives index `-1` (Conv3D).
+Embedding then yields `(batch, 12, 4)`. The convolution type is internal to the
+builder. [Pinned parser](https://github.com/Symbiotic-Computing-Laboratory/zero2neuro/blob/55638d7eab68e8dc1a173af15f567ba607a383d2/src/parser.py#L237-L277) · [Zero2Neuro CNN dispatch](https://github.com/Symbiotic-Computing-Laboratory/zero2neuro/blob/55638d7eab68e8dc1a173af15f567ba607a383d2/src/network_builder.py#L176-L213) · [keras3_tools CNN rank selection and embedding](https://github.com/Symbiotic-Computing-Laboratory/keras3_tools/blob/c7d63be937a6889fd5b2b4cfe9caa34e0c715f95/src/cnn_tools.py#L561-L636)
+
+With Keras 3.10.0 and TensorFlow 2.18.0, construction raises:
+
+```text
+ValueError: Input 0 of layer "cnn_C0" is incompatible with the layer: expected min_ndim=5, found ndim=3. Full shape received: (None, 12, 4)
+```
+
+A unit kernel, same padding and explicit stride 1 produced the same error.
+Input shapes `[12, 1]`, `[12, 1, 1]` and `[12, 1, 1, 1]` selected Conv1D,
+Conv2D and Conv3D respectively. In each case embedding added one axis beyond
+the rank the convolution accepts. Numeric and tokenized CNN controls both
+constructed and returned finite outputs of shape `(2, 2)`.
+
+The smallest upstream change for a vector of token IDs is to make the CNN
+builder choose its Conv1D, pooling and spatial dropout operators whenever
+embedding is enabled, as the recurrent builder already does. Upstream can
+verify this with a `(batch, sequence_length)` integer input and a forward pass.
+[CNN operator selection](https://github.com/Symbiotic-Computing-Laboratory/keras3_tools/blob/c7d63be937a6889fd5b2b4cfe9caa34e0c715f95/src/cnn_tools.py#L44-L46) · [RNN rank selection](https://github.com/Symbiotic-Computing-Laboratory/keras3_tools/blob/c7d63be937a6889fd5b2b4cfe9caa34e0c715f95/src/cnn_tools.py#L295-L312)
 
 ## Verification
 

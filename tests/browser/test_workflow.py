@@ -48,6 +48,8 @@ def test_forms_to_review_and_downloaded_zip(page, tmp_path, cnn):
     # CNN here checks serialization/export, not compatibility with the XOR CSV.
     fill_network(page, cnn)
     if cnn:
+        page.locator('#batch_normalization').check()
+        page.locator('#batch_normalization_input').check()
         page.locator('#conv_number_filters').fill('8, 16')
         page.locator('#conv_kernel_size').fill('3, 3')
         page.locator('#conv_pool_size').fill('0')
@@ -63,6 +65,7 @@ def test_forms_to_review_and_downloaded_zip(page, tmp_path, cnn):
     if cnn:
         for fragment in ('--conv_number_filters\n8\n16\n', '--conv_pool_size\n0\n0\n',
                          '--conv_pool_average_size\n2\n0\n', '--conv_strides\n2\n1\n',
+                         '--batch_normalization\n', '--batch_normalization_input\n',
                          '--conv_batch_normalization\n', '--spatial_dropout=0.15\n'):
             assert fragment in network
     navigate(page, 'Data')
@@ -159,6 +162,35 @@ def test_network_submission_scrolls_to_preview_or_first_invalid_field(page, app_
     expect(page.locator('#network_type')).to_have_value(architecture)
     expect(page.locator('#input_shape')).to_have_value('0')
     assert page.evaluate('window.scrollTargets') == []
+
+
+def test_normalization_controls_follow_architecture(page):
+    network_type = page.locator('#network_type')
+    dense = page.locator('#fully-connected-fields').get_by_label('Batch Normalization', exact=True)
+    inputs = page.locator('section').filter(has=page.get_by_role('heading', name='Input', exact=True))
+    input_normalization = inputs.get_by_label('Input Batch Normalization', exact=True)
+    convolution = page.locator('#cnn-fields').get_by_label('Convolution Batch Normalization', exact=True)
+    expect(dense).to_be_visible()
+    expect(dense).not_to_be_checked()
+    dense.check()
+
+    for architecture in ('cnn', 'rnn', 'unet', 'fully_connected'):
+        network_type.select_option(architecture)
+        if architecture == 'unet':
+            expect(dense).to_be_hidden()
+        else:
+            expect(dense).to_be_visible()
+        if architecture in ('fully_connected', 'cnn'):
+            expect(input_normalization).to_be_visible()
+        else:
+            expect(input_normalization).to_be_hidden()
+        if architecture == 'fully_connected':
+            expect(convolution).to_be_hidden()
+        else:
+            expect(convolution).to_be_visible()
+
+    page.reload()
+    expect(dense).to_be_checked()
 
 
 def test_network_error_correction_preserves_saved_configuration(page):
@@ -462,6 +494,19 @@ def test_rnn_draft_model_settings_and_review_downloads(page):
     expect(page.locator("#rnn-fields")).to_be_visible()
     expect(page.locator("#input-dropout-setting")).to_be_hidden()
     expect(page.locator("#convolution-lists")).to_be_hidden()
+    activation = page.locator("#rnn_activation")
+    expect(activation).to_have_value("tanh")
+    assert activation.locator("option").evaluate_all("(options) => options.map(option => option.value)") == (
+        page.locator("#hidden_activation option:not([value=elup1])")
+        .evaluate_all("(options) => options.map(option => option.value)")
+    )
+    activation_help = page.get_by_role("button", name="About recurrent activation")
+    activation_help.hover()
+    tooltip = activation_help.locator(".tooltip")
+    expect(tooltip).to_be_visible()
+    for guidance in ("main activation", "Tanh is the default and recommended", "Sigmoid is another common choice",
+                     "GRU and LSTM keep their default gate activation"):
+        expect(tooltip).to_contain_text(guidance)
     generate(page)
     expect(page.locator("#rnn_type-error")).to_be_visible()
     expect(page.locator("#rnn_filters-error")).to_be_visible()
