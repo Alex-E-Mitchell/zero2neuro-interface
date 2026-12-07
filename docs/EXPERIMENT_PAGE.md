@@ -22,8 +22,12 @@ for numeric targets and is independent of the optional MAE reporting metric.
 The upstream parser accepts `--loss=mae` and passes the loss name to the network
 builder. See [Keras regression losses](https://keras.io/api/losses/regression_losses/).
 
-Defaults match upstream: MSE loss, no extra metrics, learning rate 0.0001,
-100 epochs, early stopping off, monitor `loss`, patience 20, minimum delta 0.01.
+Suggested values match upstream defaults: MSE loss, no extra metrics, learning
+rate 0.0001, 100 epochs, early stopping off, monitor `loss`, patience 20, minimum
+delta 0.01. The text boxes start empty and show these as grey `e.g.` hints, so a
+required box left blank is reported as an error instead of silently using a
+default. The loss and monitor dropdowns and the early stopping checkbox still
+start on MSE, `loss` and off.
 The interface requires a file-friendly experiment name, positive finite learning
 rate, positive whole-number epochs, nonnegative whole-number patience and finite
 nonnegative minimum improvement. These stricter bounds are interface guardrails,

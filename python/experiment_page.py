@@ -5,7 +5,7 @@ from config_store import save_config
 from parser_validator import validate_config
 
 from experiment_generator import (
-    DEFAULT_VALUES, LOSS_CHOICES, METRIC_CHOICES, MONITOR_CHOICES,
+    DEFAULT_VALUES, LOSS_CHOICES, METRIC_CHOICES, MONITOR_CHOICES, SUGGESTED_VALUES,
     generate_experiment_config, validate_experiment_arguments,
 )
 
@@ -89,6 +89,7 @@ def experiment():
         loss_choices=LOSS_CHOICES,
         metric_choices=METRIC_CHOICES,
         monitor_choices=MONITOR_CHOICES,
+        suggestions=SUGGESTED_VALUES,
     )
 
 def register_experiment_page(app):

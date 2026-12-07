@@ -27,13 +27,23 @@ MONITOR_CHOICES = {
     "val_loss": "Validation loss (requires validation data)",
 }
 
+# Starting values for the form. Text boxes start empty; the grey "e.g." hints
+# shown inside them come from SUGGESTED_VALUES below.
 DEFAULT_VALUES = {
-    "experiment_name": "experiment",
+    "experiment_name": "",
     "loss": "mse",
-    "learning_rate": "0.0001",
-    "epochs": "100",
+    "learning_rate": "",
+    "epochs": "",
     "early_stopping": False,
     "early_stopping_monitor": "loss",
+    "early_stopping_patience": "",
+    "early_stopping_min_delta": "",
+}
+# Suggested values (Zero2Neuro's defaults) shown as grey hints in empty boxes.
+SUGGESTED_VALUES = {
+    "experiment_name": "xor-demo",
+    "learning_rate": "0.0001",
+    "epochs": "100",
     "early_stopping_patience": "20",
     "early_stopping_min_delta": "0.01",
 }
