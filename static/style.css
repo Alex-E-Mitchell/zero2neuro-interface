@@ -1,5 +1,4 @@
-/* Zero2Neuro / AEROLAB — light engineering interface
-   Visual-only redesign: shared across Network, Data, Experiment and Review. */
+/* Zero2Neuro interface styles, shared across Network, Data, Experiment, Review and Information. */
 :root {
   color-scheme: light;
   --bg: #f3f6f9;
@@ -21,23 +20,10 @@
 [hidden] { display:none !important; }
 html { scroll-behavior:smooth; }
 body { margin:0; min-height:100vh; color:var(--text); font-family:Inter,"Segoe UI",Arial,sans-serif; font-size:15px; line-height:1.55; background:var(--bg); padding:34px 22px 50px; }
-.background-grid { position:fixed;inset:0;pointer-events:none;z-index:0; opacity:.48; background-image:linear-gradient(#dce5eb 1px,transparent 1px),linear-gradient(90deg,#dce5eb 1px,transparent 1px); background-size:34px 34px; mask-image:linear-gradient(180deg,#0008,transparent 85%); }
 .container { position:relative;z-index:1;max-width:1090px;margin:0 auto;padding:0 45px 22px;background:var(--panel);border:1px solid #e2e9ee;border-radius:10px;box-shadow:var(--shadow); }
 .page-header { border-bottom:1px solid #e3eaf0; padding:27px 0 32px; }
-.masthead-meta { display:flex;align-items:center;gap:12px; }
-.brand-symbol { display:grid;grid-template-columns:repeat(2,7px);grid-template-rows:repeat(2,7px);gap:3px; padding:5px; border:1px solid #c5d8e3;border-radius:5px;background:#f0f7fa; }
-.brand-symbol span { width:7px;height:7px;background:#1a668d;border-radius:1px; }
-.brand-symbol span:nth-child(2){opacity:.4}.brand-symbol span:nth-child(3){opacity:.65}
-.eyebrow,.output-kicker,.edition-label,.workspace-label,.site-footer,.section-number { font-family:"Cascadia Code",Consolas,"Courier New",monospace;letter-spacing:.105em;font-size:10px;font-weight:700; }
-.eyebrow { color:#487086; }
-.edition-label { margin-left:auto;color:#94a5b1;white-space:nowrap; }
-.title-row { display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:24px; }
 h1 { margin:0;color:#192d3b; font-weight:650; font-size:clamp(35px,4.6vw,52px);letter-spacing:-.058em;line-height:1.06; }
-.title-subline { margin:11px 0 0;font-size:14px;letter-spacing:.01em;color:#687f90; }
-.workspace-label { color:#96a5af; display:flex;gap:9px;align-items:center;padding:23px 0 12px; }
-.workspace-indicator { display:inline-block;width:6px;height:6px;border-radius:50%;background:#4a9f91; }
-.workspace-separator { color:#c8d2db; }
-.page-navigation { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px;background:#f3f6f8;border:1px solid #e6ebef;border-radius:7px;margin:0 0 40px; }
+.page-navigation { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px;background:#f3f6f8;border:1px solid #e6ebef;border-radius:7px;margin:26px 0 40px; }
 .page-navigation a { display:flex;justify-content:center;align-items:center;gap:8px;min-height:43px;text-decoration:none;color:#6c7d8b;font-size:13px;font-weight:650;border:1px solid transparent;border-radius:5px;transition:background .15s,color .15s,box-shadow .15s; }
 .page-navigation a:hover { background:#eaf1f5;color:#244a63; }
 .page-navigation a[aria-current="page"] { color:#165c7d;background:#fff;border-color:#dfe8ed;box-shadow:0 1px 5px rgba(25,54,74,.065); }
@@ -50,7 +36,6 @@ form { display:grid;gap:15px; }
 .config-section,.form-section { margin:0; min-width:0;padding:25px 28px 28px;border:1px solid var(--border);border-radius:7px;background:#fff;box-shadow:0 2px 7px rgba(20,51,70,.018); }
 .config-section > p:first-of-type,.form-section > p:first-of-type { margin-top:5px; }
 .section-heading { display:flex;align-items:flex-start;gap:14px;margin-bottom:23px; }
-.section-number { display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:34px;height:30px;letter-spacing:0;color:#316d8e;border:1px solid #cee0e8;border-radius:4px;background:#f4f9fb; }
 .section-heading h2 { font-size:16px;letter-spacing:-.015em;font-weight:700;margin:-1px 0 5px;color:#263d4c; }
 .section-heading p { font-size:13px;line-height:1.6;color:var(--muted);margin:0; }
 .config-section p,.form-section p { color:#748695;font-size:13px;line-height:1.65; }
@@ -81,7 +66,6 @@ button {font-family:inherit;}
 .generate-button:hover { background:#145b7d;box-shadow:0 7px 18px rgba(26,103,145,.13);transform:translateY(-1px); }
 .generate-button:active {transform:translateY(0);}
 .generate-button:disabled {opacity:.48;cursor:not-allowed;transform:none;}
-.button-arrow {font-size:19px;line-height:1;font-family:Consolas,monospace;}
 .info-button { position:relative;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:1px solid #aecbd9;border-radius:50%;color:#397d9b;background:#f2f8fa;font-family:Georgia,serif;font-size:12px;font-weight:bold;cursor:help;line-height:1; }
 .info-button:hover,.info-button:focus {background:#e4f2f8;border-color:#7cb6d0;outline:2px solid transparent;}
 .tooltip {position:absolute;z-index:50;left:calc(100% + 10px);top:-10px;width:min(315px,75vw);padding:13px 15px;background:#233b4b;border:1px solid #355367;border-radius:5px;box-shadow:0 12px 35px #10293825;color:#f0f6f8;font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12px;font-weight:400;line-height:1.65;text-align:left;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .12s; }
@@ -98,7 +82,6 @@ button {font-family:inherit;}
 input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="true"] {border-color:#c75a64 !important;}
 .config-output { margin-top:21px;padding:24px 26px;border:1px solid #d7e4eb;border-radius:7px;background:#f8fbfc; }
 .config-header {display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:15px;}
-.output-kicker {color:#64879a;margin-bottom:5px;}
 .config-header h2 {font-size:18px;color:#283f4d;letter-spacing:-.02em;font-weight:700;margin:0;}
 #copy-button,#download-button,.download-button {display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;cursor:pointer;border:1px solid #bfd1dc;border-radius:5px;background:#fff;color:#235c79;padding:10px 15px;font-size:12px;font-weight:700;line-height:1.3;transition:background .15s,border-color .15s;}
 #copy-button:hover,#download-button:hover,.download-button:hover {background:#eaf4f9;border-color:#8db4ca;color:#154f71;}
@@ -137,10 +120,8 @@ a:focus-visible,button:focus-visible {outline:3px solid rgba(33,119,160,.4);outl
 .return-link,.back-link {color:#2b6f91;text-decoration:none;font-size:13px;font-weight:650;}
 .return-link:hover,.back-link:hover {text-decoration:underline;}
 .field-hint {color:#8295a2;font-size:12px;margin:7px 0 0;}
-.site-footer {display:flex;justify-content:space-between;gap:15px;margin-top:46px;padding:22px 0 1px;border-top:1px solid #e5ebf0;color:#a3b2bc;font-size:10px;letter-spacing:.08em;}
-.footer-dot {color:#3f9f91;}
-@media(max-width:800px){body{padding:13px}.container{padding:0 22px 18px}.page-header{padding-top:23px}.page-navigation{margin-bottom:27px}.config-section,.form-section{padding:21px 19px}.tooltip{left:auto;right:-16px;top:25px}.site-footer{flex-wrap:wrap}.edition-label{display:none}}
-@media(max-width:530px){.container{padding:0 15px 16px}.eyebrow{font-size:9px}.workspace-label{font-size:9px;flex-wrap:wrap}.page-navigation a{font-size:11px;padding:7px 2px;min-height:39px}.page-navigation{gap:1px}.content-heading{margin-bottom:20px}.config-section,.form-section{padding:18px 14px}.section-heading{gap:10px}.config-header{align-items:flex-start;flex-direction:column}.tooltip{width:min(265px,80vw)}.site-footer span:last-child{display:none}}
+@media(max-width:800px){body{padding:13px}.container{padding:0 22px 18px}.page-header{padding-top:23px}.page-navigation{margin-bottom:27px}.config-section,.form-section{padding:21px 19px}.tooltip{left:auto;right:-16px;top:25px}}
+@media(max-width:530px){.container{padding:0 15px 16px}.page-navigation a{font-size:11px;padding:7px 2px;min-height:39px}.page-navigation{gap:1px}.content-heading{margin-bottom:20px}.config-section,.form-section{padding:18px 14px}.section-heading{gap:10px}.config-header{align-items:flex-start;flex-direction:column}.tooltip{width:min(265px,80vw)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto !important;transition:none !important;}}
 /* Review page action buttons */
 .review-actions,.duplicate-actions {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:16px 0 12px;}
