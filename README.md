@@ -10,7 +10,7 @@ The Flask application currently provides five pages:
 
 **Network:** Supports Fully Connected, CNN, RNN, and U-Net architectures, including architecture-specific settings and input preprocessing.
 
-**Data:** Supports tabular and pickle datasets, input and output column selection, and several dataset splitting methods.
+**Data:** Supports tabular, pickle, and TF-Dataset files; input, output, weight, and tag columns; tabular header and column options; five Fold Generators, including Group-by-File with a group number after each file name; fixed and cross-validation data sets; and the Numpy Arrays or Tensorflow Datasets representation.
 
 **Experiment:** Provides options for loss functions, evaluation metrics, learning rate, epochs, early stopping, model saving, and report generation.
 
@@ -221,6 +221,7 @@ Known limitations include:
 - [CNN Configuration](docs/CNN_CONFIGURATION.md)
 - [RNN Configuration](docs/RNN_CONFIGURATION.md)
 - [U-Net Configuration](docs/UNET_CONFIGURATION.md)
+- [Data Page](docs/DATA_PAGE.md)
 - [Experiment Page](docs/EXPERIMENT_PAGE.md)
 - [XOR Training Verification](examples/xor/README.md)
 - [Network Argument Coverage](docs/NETWORK_ARGUMENT_COVERAGE.md)
