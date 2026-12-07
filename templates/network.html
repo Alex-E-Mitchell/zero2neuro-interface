@@ -12,7 +12,6 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <section class="config-section">
                 <div class="section-heading">
-                    <span class="section-number">00</span>
                     <div>
                         <h2>Network Type</h2>
                         <p>Choose the kind of network to configure.</p>
@@ -35,7 +34,6 @@
 
             <section class="config-section">
                 <div class="section-heading">
-                    <span class="section-number">01</span>
                     <div>
                         <h2>Input</h2>
                         <p>Describe the information entering the network.</p>
@@ -259,7 +257,6 @@
 
             <fieldset class="config-section" id="fully-connected-fields"{% if selected_network_type not in ('fully_connected', 'cnn', 'rnn', 'unet') %} hidden disabled{% endif %}>
                 <div class="section-heading">
-                    <span class="section-number">02</span>
                     <div>
                         <h2 id="dense-settings-title"{% if is_unet %} hidden{% endif %}>Fully Connected Settings</h2>
                         <p id="dense-settings-help"{% if is_unet %} hidden{% endif %}>Choose dense layers and their settings. For an RNN, these layers follow the recurrent stack.</p>
@@ -378,7 +375,6 @@
 
             <section class="config-section">
                 <div class="section-heading">
-                    <span class="section-number">03</span>
                     <div>
                         <h2>Output</h2>
                         <p>Define what the network should produce.</p>
@@ -433,7 +429,6 @@
             </div>
             <button type="submit" class="generate-button" id="generate-button">
                 <span>Generate Configuration</span>
-                <span class="button-arrow">→</span>
             </button>
 
         </form>
@@ -443,7 +438,6 @@
         <div class="config-output" id="generated-config">
             <div class="config-header">
                 <div>
-                    <div class="output-kicker">GENERATED FILE</div>
                     <h2>network.txt</h2>
                 </div>
 

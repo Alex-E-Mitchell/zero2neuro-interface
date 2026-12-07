@@ -9,7 +9,6 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <section class="config-section">
         <div class="section-heading">
-            <span class="section-number">01</span>
             <div><h2>Experiment Details</h2><p>Name this experiment and choose how to measure its results.</p></div>
         </div>
         <div class="form-group">
@@ -46,7 +45,6 @@
     </section>
     <section class="config-section">
         <div class="section-heading">
-            <span class="section-number">02</span>
             <div><h2>Training Settings</h2><p>Control how the model learns and how long it trains.</p></div>
         </div>
         <div class="form-group">
@@ -66,7 +64,6 @@
     </section>
     <section class="config-section">
         <div class="section-heading">
-            <span class="section-number">03</span>
             <div><h2>Early Stopping</h2><p>Stop training when the monitored loss stops improving.</p></div>
         </div>
         <div class="form-group checkbox-group">
@@ -136,12 +133,12 @@
     <div class="configuration-actions">
                 <button type="button" class="clear-inputs-button" data-clear-inputs>Clear Inputs</button>
             </div>
-            <button type="submit" class="generate-button"><span>Generate Configuration</span><span class="button-arrow" aria-hidden="true">→</span></button>
+            <button type="submit" class="generate-button"><span>Generate Configuration</span></button>
 </form>
 {% if config %}
 <div class="config-output" id="generated-config" tabindex="-1">
     <div class="config-header">
-        <div><div class="output-kicker">GENERATED CONFIGURATION</div><h2>Experiment Settings</h2></div>
+        <div><h2>Experiment Settings</h2></div>
         <div class="config-actions">
             <button type="button" id="copy-button">Copy Config</button>
             {% if config_id %}
