@@ -1,3 +1,4 @@
+import re
 import sys
 import unittest
 from html.parser import HTMLParser
@@ -41,6 +42,16 @@ class TestSharedNavigation(unittest.TestCase):
                                   if link.get('aria-current') == 'page'], [path])
                 for link in parser.links:
                     self.assertEqual(self.client.get(link['href']).status_code, 200)
+
+    def test_information_page_lists_team_member_names(self):
+        page = self.client.get('/about').get_data(as_text=True)
+        team_list = re.search(r'<ul class="team-list"[^>]*>(.*?)</ul>', page, re.S)
+        self.assertIsNotNone(team_list)
+        names = re.findall(r'<li[^>]*>\s*(.*?)\s*</li>', team_list.group(1), re.S)
+        self.assertTrue(names, 'List at least one team member.')
+        self.assertTrue(all(names), 'A team member name is blank.')
+        # Fails until every placeholder in templates/about.html is replaced.
+        self.assertNotIn('Replace with team member name', page)
 
     def test_experiment_has_a_form_and_accepts_submissions(self):
         page = self.client.get('/experiment').get_data(as_text=True)

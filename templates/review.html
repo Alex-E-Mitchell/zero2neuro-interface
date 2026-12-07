@@ -1,13 +1,9 @@
 {% extends "base.html" %}
+{% block title %}Review and Export | Zero2Neuro{% endblock %}
+{% block heading %}Review and Export{% endblock %}
+{% block description %}Review your saved configurations, download individual files, or export all saved configurations as a ZIP.{% endblock %}
 
 {% block content %}
-<h1>Review and Export</h1>
-
-<p>
-    Review your saved configurations, download individual files,
-    or export all saved configurations as a ZIP.
-</p>
-
 {% if duplicate_attempts %}
 <section class="review-duplicates">
     <h2>Duplicate Configurations Detected</h2>

@@ -38,6 +38,17 @@ def test_review_page_loads(client):
     assert b"Review and Export" in response.data
 
 
+def test_review_page_uses_the_shared_heading_and_title(client):
+    """Review fills the same title, heading and description slots as the other pages."""
+    page = client.get("/review").get_data(as_text=True)
+
+    assert "<title>Review and Export | Zero2Neuro</title>" in page
+    assert '<h2 id="page-heading">Review and Export</h2>' in page
+    assert 'class="subtitle"' in page
+    # The page header already holds the only h1.
+    assert page.count("<h1") == 1
+
+
 def test_incomplete_zip_export(client):
     """Incomplete configurations cannot be exported together."""
     response = client.get("/review/download-all")
