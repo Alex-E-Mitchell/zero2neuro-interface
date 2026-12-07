@@ -3,6 +3,14 @@
 {% block heading %}About the Interface{% endblock %}
 {% block description %}Understand what this application does, how the pages work together, and who built it.{% endblock %}
 {% block content %}
+{# Team member names shown under "Who we are". Edit this list to add or change a name. #}
+{% set team_members = [
+    "Alex Mitchell",
+    "Ali Nawaz",
+    "Brad Darby",
+    "Connor Waldrop",
+    "Y Nguyen",
+] %}
 <div class="information-sections">
     <section class="config-section" aria-labelledby="purpose-heading">
         <h3 id="purpose-heading">What is Zero2Neuro Interface?</h3>
@@ -32,6 +40,13 @@
         <h3 id="team-heading">Who we are</h3>
         <p>We are a University of Oklahoma CS4273 Capstone student team building a more approachable way to configure Zero2Neuro.
             Our work brings together form design, configuration generation, validation, testing, and deployment.</p>
+        <p>Team members:</p>
+        {# Inline styles match the paragraph text above (color, size and spacing). #}
+        <ul class="team-list" style="color: #748695; margin: -6px 0 0; padding-left: 22px;">
+            {% for name in team_members %}
+            <li style="font-size: 13px; line-height: 1.65; margin: 2px 0;">{{ name }}</li>
+            {% endfor %}
+        </ul>
         <p>This interface is a separate project from the upstream Zero2Neuro framework.
             Visit our <a href="https://github.com/Alex-E-Mitchell/zero2neuro-interface">project repository</a> to explore the source code and documentation,
             or see the <a href="https://github.com/Alex-E-Mitchell/zero2neuro-interface/graphs/contributors">contributor history</a>.</p>
