@@ -15,7 +15,7 @@
         <div class="form-group">
             <div class="label-row"><label for="experiment_name">Experiment Name</label></div>
             <input type="text" id="experiment_name" name="experiment_name" value="{{ values.experiment_name }}"
-                   placeholder="e.g. xor-demo" required {{ error_attributes('experiment_name', errors) }}>
+                   placeholder="e.g. {{ suggestions.experiment_name }}" required {{ error_attributes('experiment_name', errors) }}>
             <p>Start with a letter or number. Use letters, numbers, underscores and hyphens.</p>
             {{ field_error('experiment_name', errors) }}
         </div>
@@ -52,14 +52,14 @@
         <div class="form-group">
             <div class="label-row"><label for="learning_rate">Learning Rate</label></div>
             <input type="text" inputmode="decimal" id="learning_rate" name="learning_rate"
-                   value="{{ values.learning_rate }}" required {{ error_attributes('learning_rate', errors) }}>
+                   value="{{ values.learning_rate }}" placeholder="e.g. {{ suggestions.learning_rate }}" required {{ error_attributes('learning_rate', errors) }}>
             <p>Controls the size of training updates. Enter a number greater than zero, such as 0.0001 or 0.001. Scientific notation, such as 1e-4, also works.</p>
             {{ field_error('learning_rate', errors) }}
         </div>
         <div class="form-group">
             <div class="label-row"><label for="epochs">Epochs</label></div>
             <input type="text" inputmode="numeric" id="epochs" name="epochs"
-                   value="{{ values.epochs }}" required {{ error_attributes('epochs', errors) }}>
+                   value="{{ values.epochs }}" placeholder="e.g. {{ suggestions.epochs }}" required {{ error_attributes('epochs', errors) }}>
             <p>Maximum passes through the training data. Enter a whole number of at least 1.</p>
             {{ field_error('epochs', errors) }}
         </div>
@@ -94,14 +94,14 @@
             <div class="form-group">
                 <div class="label-row"><label for="early_stopping_patience">Patience</label></div>
                 <input type="text" inputmode="numeric" id="early_stopping_patience" name="early_stopping_patience"
-                       value="{{ values.early_stopping_patience }}" {{ error_attributes('early_stopping_patience', errors) }}>
+                       value="{{ values.early_stopping_patience }}" placeholder="e.g. {{ suggestions.early_stopping_patience }}" {{ error_attributes('early_stopping_patience', errors) }}>
                 <p>Epochs without sufficient improvement before stopping. Enter a whole number of 0 or more.</p>
                 {{ field_error('early_stopping_patience', errors) }}
             </div>
             <div class="form-group">
                 <div class="label-row"><label for="early_stopping_min_delta">Minimum Improvement</label></div>
                 <input type="text" inputmode="decimal" id="early_stopping_min_delta" name="early_stopping_min_delta"
-                       value="{{ values.early_stopping_min_delta }}" {{ error_attributes('early_stopping_min_delta', errors) }}>
+                       value="{{ values.early_stopping_min_delta }}" placeholder="e.g. {{ suggestions.early_stopping_min_delta }}" {{ error_attributes('early_stopping_min_delta', errors) }}>
                 <p>How much the loss must decrease to count as improvement. Use 0 to count any decrease. Zero2Neuro's default is 0.01.</p>
                 {{ field_error('early_stopping_min_delta', errors) }}
             </div>

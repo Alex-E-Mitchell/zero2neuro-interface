@@ -51,12 +51,22 @@ class TestExperiment(unittest.TestCase):
     def submit(self, **changes):
         return self.client.post('/experiment', data={**VALID_FORM, **changes}).get_data(as_text=True)
 
-    def test_initial_page_shows_defaults_without_output(self):
+    def test_initial_page_shows_suggestions_without_output(self):
         page = self.client.get('/experiment').get_data(as_text=True)
-        self.assertIn('value="0.0001"', page)
-        self.assertIn('value="100"', page)
+        # Boxes start empty and show the suggested value as a grey hint.
+        self.assertNotIn('value="0.0001"', page)
+        self.assertNotIn('value="100"', page)
+        for hint in ('e.g. xor-demo', 'e.g. 0.0001', 'e.g. 100', 'e.g. 20', 'e.g. 0.01'):
+            with self.subTest(hint=hint):
+                self.assertIn(f'placeholder="{hint}"', page)
         self.assertNotIn('id="generated-config"', page)
         self.assertNotIn('id="form-errors"', page)
+
+    def test_blank_required_boxes_are_errors_not_defaults(self):
+        page = self.submit(learning_rate='', epochs='')
+        self.assertIn('id="learning_rate-error"', page)
+        self.assertIn('id="epochs-error"', page)
+        self.assertNotIn('id="generated-config"', page)
 
     def test_minimal_config_omits_metrics_and_disabled_early_stopping(self):
         self.assertEqual(ConfigParser(self.submit()).config,
@@ -173,7 +183,7 @@ class TestExperiment(unittest.TestCase):
         self.assertNotIn('id="generated-config"', page)
         self.submit(experiment_name='custom')
         fresh = self.client.get('/experiment').get_data(as_text=True)
-        self.assertIn('value="experiment"', fresh)
+        self.assertIn('placeholder="e.g. xor-demo"', fresh)
         self.assertNotIn('value="custom"', fresh)
 
     def test_duplicate_scalar_fields_are_rejected(self):
