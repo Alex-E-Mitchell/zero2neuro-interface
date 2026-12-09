@@ -19,6 +19,7 @@ def parse_int_list(text, field_name):
 
 def data():
     config = None
+    config_id = None
     error = None
     form = request.form
 
@@ -56,13 +57,15 @@ def data():
                 config = None
             else:
                 # Save if valid, or if the parser is unavailable.
-                save_config("data", config)
+                saved = save_config("data", config)
+                config_id = saved["config"]["id"]
         except ValueError as exc:
             error = str(exc)
 
     return render_template(
         "data.html",
         config=config,
+        config_id=config_id,
         error=error,
         form=form,
         data_formats=DATA_FORMATS,

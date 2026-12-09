@@ -441,9 +441,14 @@
                     <h2>network.txt</h2>
                 </div>
 
-                <button type="button" id="copy-button" onclick="copyConfig()">
-                    Copy Config
-                </button>
+                <div class="config-actions">
+                    <button type="button" id="copy-button" onclick="copyConfig()">
+                        Copy Config
+                    </button>
+                    {% if config_id %}
+                    <a id="download-button" href="{{ url_for('download_config', name='network', config_id=config_id) }}">Download .txt</a>
+                    {% endif %}
+                </div>
             </div>
 
             <pre id="config-text">{{ config }}</pre>
