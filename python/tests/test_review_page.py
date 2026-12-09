@@ -1,5 +1,7 @@
 """Tests for Review page and configuration exports."""
 
+import re
+from html import unescape
 from io import BytesIO
 from zipfile import ZipFile
 
@@ -249,6 +251,55 @@ def test_invalid_experiment_submission_preserves_saved_config(client):
 
     assert review_response.status_code == 200
     assert b"--experiment_name=xor-demo" in review_response.data
+
+
+@pytest.mark.parametrize(
+    "path, config_type, fields, required_field",
+    [
+        ("/", "network", {
+            "network_type": "fully_connected",
+            "input_shape": "2",
+            "hidden_units": "4",
+            "hidden_activation": "tanh",
+            "output_shape": "1",
+            "output_activation": "sigmoid",
+        }, "input_shape"),
+        ("/data", "data", {
+            "data_format": "tabular",
+            "data_files": "xor_data.csv",
+            "data_inputs": "In 0\nIn 1",
+            "data_outputs": "Out 0",
+            "data_fold_split": "identity",
+            "data_set_type": "fixed",
+        }, "data_files"),
+    ],
+    ids=["network", "data"],
+)
+def test_download_from_configuration_preview(client, path, config_type, fields, required_field):
+    assert b'id="download-button"' not in client.get(path).data
+
+    response = client.post(path, data=fields)
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    link = re.search(r'id="download-button" href="([^"]+)">Download \.txt</a>', page)
+    preview = re.search(r'<pre id="config-text">(.*?)</pre>', page, re.DOTALL)
+    assert link is not None
+    assert preview is not None
+
+    download_path = unescape(link.group(1))
+    assert download_path.startswith(f"/review/download/{config_type}/")
+    config_id = download_path.rsplit("/", 1)[-1]
+    download = client.get(download_path)
+    assert download.status_code == 200
+    assert download.mimetype == "text/plain"
+    assert download.headers["Content-Disposition"] == (
+        f'attachment; filename="{config_type}_{config_id}.txt"'
+    )
+    assert download.get_data(as_text=True) == unescape(preview.group(1))
+
+    invalid = client.post(path, data=dict(fields, **{required_field: ""}))
+    assert invalid.status_code == 200
+    assert b'id="download-button"' not in invalid.data
 
 
 def test_full_configuration_workflow(client):

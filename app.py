@@ -35,6 +35,7 @@ register_experiment_page(app)
 @app.route("/", methods=["GET", "POST"])
 def network():
     config = None
+    config_id = None
     error = None
 
     values, arguments, errors = prepare_network_form(
@@ -95,7 +96,8 @@ def network():
                 else:
                     # Save when valid, or when parser validation
                     # is unavailable and existing checks passed.
-                    save_config("network", config)
+                    saved = save_config("network", config)
+                    config_id = saved["config"]["id"]
 
             except (ValueError, KeyError) as exc:
                 error = str(exc)
@@ -103,6 +105,7 @@ def network():
     return render_template(
         "network.html",
         config=config,
+        config_id=config_id,
         error=error,
         errors=errors,
         values=values,
